@@ -184,12 +184,17 @@ class WellRegistry:
     sources: types.MappingProxyType   # {id or alias: citation}
     # other non-well points {id: point_type in POINT_TYPES} (2026-11-15)
     points: types.MappingProxyType = types.MappingProxyType({})
+    # replaced wells {old id: replacement id} (2026-11-28): a redrill is a
+    # different physical well, so it is never an alias; this only records
+    # which well took over from which. It never changes a reading's id.
+    replacements: types.MappingProxyType = types.MappingProxyType({})
 
     @property
     def ruled_ids(self) -> frozenset:
         """Ids a human has already ruled on (never a rename candidate)."""
         return (self.new_wells | self.probes | frozenset(self.points)
-                | frozenset(self.aliases.values()))
+                | frozenset(self.aliases.values()) | frozenset(self.replacements)
+                | frozenset(self.replacements.values()))
 
     def point_type(self, well_id) -> str:
         """"probe" for a GFL-labeled probe, a `points` entry's own type (e.g.
@@ -210,7 +215,8 @@ _MAX_ENTRIES = 2000
 # room for _MAX_ENTRIES entries at the largest size the validator allows
 # (~1.1 KB each); the committed file is ~47 KB for ~100 entries (2026-10-22)
 _MAX_REGISTRY_BYTES = 2_500_000
-_TOP_KEYS = {"_note", "schema_version", "counts", "aliases", "new_wells", "probes", "points"}
+_TOP_KEYS = {"_note", "schema_version", "counts", "aliases", "new_wells", "probes", "points",
+             "replacements"}
 _REG_CACHE: dict[str, WellRegistry] = {}
 
 
@@ -254,7 +260,11 @@ def validate_registry(doc) -> WellRegistry:
     (it may be a target: GFL prints AHWW0CS9 as AHWWCS09's alias); a probe or
     a `points` entry is never an alias key or target; no id is in two lists.
     `points` (2026-11-15) is optional: [{id, point_type, source, ruled}],
-    point_type one of POINT_TYPES; when present it is counted in `counts`."""
+    point_type one of POINT_TYPES; when present it is counted in `counts`.
+    `replacements` (2026-11-28) is optional too: [{id, replaced_by, source,
+    ruled}], an old well and the redrill that replaced it (same well number,
+    a later redrill generation). Neither id may be an alias key, a probe or a
+    point, and an old well is listed once; when present it is counted."""
     if not isinstance(doc, dict):
         raise WellAliasError("well registry must be a JSON object")
     extra = sorted(set(doc) - _TOP_KEYS)
@@ -270,12 +280,15 @@ def validate_registry(doc) -> WellRegistry:
     nw = _entries(doc, "new_wells", ("id",))
     pr = _entries(doc, "probes", ("id",))
     pt = _entries(doc, "points", ("id", "point_type")) if "points" in doc else []
-    if len(al) + len(nw) + len(pr) + len(pt) > _MAX_ENTRIES:
+    rp = _entries(doc, "replacements", ("id", "replaced_by")) if "replacements" in doc else []
+    if len(al) + len(nw) + len(pr) + len(pt) + len(rp) > _MAX_ENTRIES:
         raise WellAliasError(f"well registry has more than {_MAX_ENTRIES} entries")
     counts = doc.get("counts") or {}
     got = {"aliases": len(al), "new_wells": len(nw), "probes": len(pr)}
     if "points" in doc:
         got["points"] = len(pt)
+    if "replacements" in doc:
+        got["replacements"] = len(rp)
     if counts != got:
         raise WellAliasError(f"well registry counts {counts!r} != {got}")
     bad_type = sorted(e["point_type"] for e in pt if e["point_type"] not in POINT_TYPES)
@@ -308,10 +321,28 @@ def validate_registry(doc) -> WellRegistry:
         sk, sv = _rename_stem(k), _rename_stem(v)
         if sk and sv and sk[2] != sv[2]:
             raise WellAliasError(f"alias {k} -> {v} changes the redrill generation")
+    replacements = {e["id"]: e["replaced_by"] for e in rp}
+    rdup = [k for k, n in collections.Counter(e["id"] for e in rp).items() if n > 1]
+    if rdup:
+        raise WellAliasError(f"well registry replacements list an old well twice: {sorted(rdup)}")
+    rids = set(replacements) | set(replacements.values())
+    bad = sorted(i for i in rids if not _registry_id_ok(i) or i in NON_AH_IDS)
+    if bad:
+        raise WellAliasError(f"well registry replacements have non-AH-form ids: {bad}")
+    clash = sorted(rids & (set(aliases) | probes | set(points)))
+    if clash:
+        raise WellAliasError(f"well registry replacement ids used as an alias key, probe or "
+                             f"point: {clash}")
+    for old, new in replacements.items():
+        so, sn = _rename_stem(old), _rename_stem(new)
+        if old == new or not so or not sn or so[:2] != sn[:2] or sn[2] <= so[2]:
+            raise WellAliasError(f"replacement {old} -> {new} must keep the well number and "
+                                 f"move to a later redrill generation")
     sources = {e["alias"]: e["source"] for e in al}
-    sources.update({e["id"]: e["source"] for e in nw + pr + pt})
+    sources.update({e["id"]: e["source"] for e in nw + pr + pt + rp})
     return WellRegistry(types.MappingProxyType(dict(aliases)), new_wells, probes,
-                        types.MappingProxyType(sources), types.MappingProxyType(points))
+                        types.MappingProxyType(sources), types.MappingProxyType(points),
+                        types.MappingProxyType(replacements))
 
 
 def check_alias_map_matches(alias_map: dict, registry: WellRegistry) -> None:

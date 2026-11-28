@@ -5,7 +5,8 @@
     "aliases": 60,
     "new_wells": 13,
     "probes": 31,
-    "points": 1
+    "points": 1,
+    "replacements": 1
   },
   "aliases": [
     {
@@ -599,6 +600,14 @@
       "point_type": "rng_inlet",
       "source": "Not AH-form; admitted by name (well_aliases.NON_AH_IDS). GFL prints it under \"Well ID\" in its gas-extraction tables (CJ quarterly reports, General Report workbooks, 10/2023 on) and lists it among the wells with no oxygen limit (April 2026 General Report workbook, row 4588 list). Read as the RNG plant inlet; not a gas extraction well. Trisha 2026-11-15: its own point type \"rng_inlet\", never counted as a well.",
       "ruled": "2026-11-15"
+    }
+  ],
+  "replacements": [
+    {
+      "id": "AHWW207R",
+      "replaced_by": "AHW207R2",
+      "source": "Redrill, not an alias (Trisha 2026-11-28). AHW207R2 drilled 8/10/2021 (CEC Inc. to GFL, 10/15/2026, Table 1; nSITE -1828257951663218855). Both wells were read on the same rounds for a month: 8/12/2021 AHW207R2 17:43 97.5F vs AHWW207R 17:51 122.7F; 9/3/2021 AHW207R2 11:58 123.4F vs AHWW207R 12:03 121.8F (WOI status reports Jan-Aug 2022). AHWW207R's last reading is 9/8/2021. Corrects the 2026-08-12 Lotext note that called AHWW207R an alias of AHW207R2. Open question: the 2022 H2 CJ SEM table cites 'WW-207R' in Oct 2022 (old label for the redrill, or the old well still checked).",
+      "ruled": "2026-11-28"
     }
   ]
 }
