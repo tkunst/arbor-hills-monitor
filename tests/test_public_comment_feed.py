@@ -361,3 +361,21 @@ def test_render_page_deterministic_same_inputs():
     a = pcf.render_page(open_e, [], "2026-09-01 12:00 UTC")
     b = pcf.render_page(open_e, [], "2026-09-01 12:00 UTC")
     assert a == b
+
+
+def test_pending_reissuances_table_says_no_public_comment_yet():
+    import public_comment_feed as pcf
+    pending = [{"facility": "Arbor Hills Remediation Area", "permit": "Permit <X>",
+                "application": "HQR-92CD-VZT39", "filed": "2026-09-02", "status": "In Process"}]
+    page = pcf.render_page([], [], "2026-11-30 00:00 UTC", [], pending=pending)
+    assert "Permit renewals filed, not yet on public notice" in page
+    assert "No public comment yet" in page
+    assert "9/2/2026" in page
+    assert "Permit &lt;X&gt;" in page          # escaped
+    assert pcf.render_pending_table([]) == "<p>None right now.</p>"
+
+
+def test_render_page_without_pending_still_works():
+    import public_comment_feed as pcf
+    page = pcf.render_page([], [], "2026-11-30 00:00 UTC")
+    assert "None right now." in page

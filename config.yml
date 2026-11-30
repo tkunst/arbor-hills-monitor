@@ -128,6 +128,24 @@ large_doc_max_keyword_pages: 10
 # The 9 below are carried over from the retired schedule-title-overrides.md
 # handoff's hand-verified rename map (8 "Schedule -" N2688 docs + 1 "nForm
 # Document"); this block absorbs and supersedes that handoff.
+# Public Comment Periods page (site/public-comment/): renewal applications EGLE has
+# received that are NOT yet on public notice (the live notice feed shows nothing for
+# them until EGLE notices a draft). Hand-curated from MiEnviro's Arbor Hills
+# Remediation Area submissions list (Submissions Watch, both "In Process" as of
+# 2026-11-30). Remove a row once its notice appears in the Open table. Trisha 2026-11-30.
+public_comment:
+  pending_reissuances:
+    - facility: "Arbor Hills Remediation Area"
+      permit: "NPDES individual permit MI0045713 (treated groundwater discharge, Outfall 001)"
+      application: "HQF-GJG4-ZFTB4 (reissuance application)"
+      filed: "2026-03-09"
+      status: "In Process"
+    - facility: "Arbor Hills Remediation Area"
+      permit: "Industrial stormwater Certificate of Coverage MIS210766 (under general permit MIS210000)"
+      application: "HQR-92CD-VZT39 (Notice of Intent, reissuance)"
+      filed: "2026-09-02"
+      status: "In Process"
+
 document_titles:
   generic_exact:
     - "nForm Document"
