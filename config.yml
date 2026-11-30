@@ -155,6 +155,9 @@ document_titles:
     # Wetland 1 JPA Red File transmittal (EGLE WRD, dated 2026-08-26). The 8/24 copy was IRM-locked; EGLE re-posted a readable copy (archived 2026-11-20). Trisha 2026-11-23.
     "6504634457641138286": "EGLE Red File transmittal to EPA, USFWS and USACE: Wetland 1 permit application HQK-4R25-67T36"
     "1320691490590903667": "EGLE Red File transmittal, Wetland 1 permit application HQK-4R25-67T36 (rights-locked copy; a readable copy was posted 2026-11)"
+    # EGLE WRD letter dated January 8, 2026 (file "2026-01-08 Sample Results Request.docx"; page 1 misprints "January 8, 2025").
+    # nSITE files it under source type "Violation Notice" (VN-011821) with record date 11/19/2025, which became its title and date. Trisha 2026-11-30.
+    "-7513312481071203913": "EGLE letter: request for PFAS stormwater sample results not yet submitted, NPDES COC MIS210766 (due Feb 6, 2026)"
     # 429 reviewed display names for documents whose nSITE title is a bare placeholder (Site / Submission PDF /
     # nForm Document), added 2026-10-23 (Trisha-reviewed; built by Lotext analysis/generic-titles-rewrite-2026-10-23).
     # Shape: "Email correspondence (<org> to <org>): <subject>" or "Submitted by <facility>: <document type>"; no personal names.
