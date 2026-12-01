@@ -40,7 +40,7 @@ id: perimeter-h2s
 as_of: "November 20, 2026, 3:00 p.m. ET"
 
 # Summary line for the "collapsed" variant (homepage; Trisha 2026-11-11: named after the dataset it describes).
-collapsed_title: "Perimeter air-monitoring data-quality note (updated November 20, 2026)"
+collapsed_title: "* Perimeter air-monitoring data-quality note (updated November 20, 2026)"
 
 # Rendered inside <p class="data-quality-note"> (variant "callout") on every page.
 html: >-
