@@ -168,7 +168,8 @@ def compass8(deg) -> str:
 
 
 def wind_text(r: dict) -> str:
-    """Wind cell for the latest-reading table: 'from 51° NE, 1.1 mph'.
+    """Wind cell for the latest-reading table: '1.1 mph, from 51° NE' (speed first,
+    Trisha 2026-12-02).
 
     The feed's Direction is degrees the wind blows FROM (Barr's dashboard labels it
     "Wind Direction (out of)") and Speed is mph (dashboard "Wind Speed (mph)"). The
@@ -182,7 +183,7 @@ def wind_text(r: dict) -> str:
     else:
         direction = f"from {num(deg)}°" + (f" {word}" if word else "")
     speed = num(r.get("wind"))
-    return f"{direction}, {speed} mph" if speed != "" else f"{direction}, speed n/a"
+    return f"{speed} mph, {direction}" if speed != "" else f"speed n/a, {direction}"
 
 
 def unit(gas: str) -> str:
@@ -660,7 +661,7 @@ def render_text(m: dict) -> str:
         dur = duration_text(x)
         L.append(f"  {episode_head(x)} [{status}]" + (f" [{dur}]" if dur else ""))
         L.append(f"    {episode_line(x)}" + (f" Map: {map_url(m, x['station'])}" if map_url(m, x['station']) else ""))
-    L += ["", "ALL PERIMETER MONITORS, LATEST READING (station: H2S ppb | CH4 ppm | wind from °, mph)"]
+    L += ["", "ALL PERIMETER MONITORS, LATEST READING (station: H2S ppb | CH4 ppm | wind mph, from °)"]
     for r in m["monitor_rows"]:
         if r.get("silent"):
             L.append(f"  {r['station']}: {silent_text(r, m['hours'][0] if m['hours'] else '')}")
@@ -774,7 +775,7 @@ def _legend(m: dict, gas: str, k: int) -> str:
 
 def _latest_table(m: dict) -> str:
     head = (f'<tr><th style="{_TH}">Station</th><th style="{_TH}">H2S ppb</th>'
-            f'<th style="{_TH}">CH4 ppm</th><th style="{_TH}">Wind (from °, mph)</th></tr>')
+            f'<th style="{_TH}">CH4 ppm</th><th style="{_TH}">Wind (mph, from °)</th></tr>')
     body = ""
     for r in m["monitor_rows"]:
         if r.get("silent"):

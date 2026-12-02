@@ -2139,17 +2139,17 @@ def test_compass8_missing():
 
 
 def test_wind_text_uses_source_label_when_present():
-    assert gr.wind_text({"dir": 51, "dir_text": "NE", "wind": 1.1}) == "from 51° NE, 1.1 mph"
+    assert gr.wind_text({"dir": 51, "dir_text": "NE", "wind": 1.1}) == "1.1 mph, from 51° NE"
 
 
 def test_wind_text_derives_label_on_core_field_fallback():
     # No Direction_Text (the 12/2 fallback): still labeled, never a bare number.
-    assert gr.wind_text({"dir": 186, "dir_text": "", "wind": 0}) == "from 186° S, 0 mph"
+    assert gr.wind_text({"dir": 186, "dir_text": "", "wind": 0}) == "0 mph, from 186° S"
 
 
 def test_wind_text_missing_pieces():
-    assert gr.wind_text({"dir": None, "dir_text": "", "wind": 1.1}) == "direction n/a, 1.1 mph"
-    assert gr.wind_text({"dir": 51, "dir_text": "", "wind": None}) == "from 51° NE, speed n/a"
+    assert gr.wind_text({"dir": None, "dir_text": "", "wind": 1.1}) == "1.1 mph, direction n/a"
+    assert gr.wind_text({"dir": 51, "dir_text": "", "wind": None}) == "speed n/a, from 51° NE"
 
 
 def test_benchmarks_drop_the_lel_percentage():
