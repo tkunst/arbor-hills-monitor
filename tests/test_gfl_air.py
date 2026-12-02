@@ -2154,3 +2154,8 @@ def test_benchmarks_drop_the_lel_percentage():
     # Trisha 2026-12-02: the "about 0.08% of methane's lower explosive limit" line is out
     # of the email copy.
     assert not any("explosive" in x.lower() or "0.08%" in x for x in gr.BENCH_ITEMS)
+
+
+def test_health_intro_wording():
+    # Trisha 2026-12-02: "...is not, by itself, an exceedance of a health benchmark."
+    assert gr.HEALTH_INTRO.endswith("is not, by itself, an exceedance of a health benchmark.")

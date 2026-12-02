@@ -81,7 +81,7 @@ BENCH_FLAG = "A reading is flagged only when its raw, unrounded value is strictl
 
 HEALTH_INTRO = ("Each covers a set averaging time, from 15 minutes to a lifetime. The feed does not say how "
                 "its hourly values are calculated, so one hourly value above a benchmark is not, by itself, "
-                "an exceedance of it.")
+                "an exceedance of a health benchmark.")
 # EGLE: SET-report B1 master table. ATSDR: MRL list (final 11/2016). OEHHA: chemical page
 # (acute REL 42 µg/m³, revised 1999; checked 2026-11-26; ppb conversion ours). EPA: IRIS
 # (revised 2003-07-28; ppb conversion ours).
