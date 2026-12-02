@@ -154,6 +154,38 @@ def num(v) -> str:
     return f"{f:,.0f}" if abs(f) >= 1000 and f == int(f) else f"{f:g}"
 
 
+_COMPASS8 = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+
+
+def compass8(deg) -> str:
+    """8-point compass label for a direction in degrees, with the same 45-degree
+    bins the source uses for its own Direction_Text (N = 337.5-22.5, NE = 22.5-67.5,
+    ...); '' when the degrees are missing or unparseable."""
+    try:
+        d = float(deg) % 360
+    except (TypeError, ValueError):
+        return ""
+    return _COMPASS8[int((d + 22.5) // 45) % 8]
+
+
+def wind_text(r: dict) -> str:
+    """Wind cell for the latest-reading table: 'from 51° NE, 1.1 mph'.
+
+    The feed's Direction is degrees the wind blows FROM (Barr's dashboard labels it
+    "Wind Direction (out of)") and Speed is mph (dashboard "Wind Speed (mph)"). The
+    compass word comes from the feed's Direction_Text when present, else from the
+    degrees, so a fallback fetch without Direction_Text (2026-12-02: a transient 503
+    on the extended field list) no longer prints a bare, unlabeled number."""
+    deg = r.get("dir")
+    word = (r.get("dir_text") or "").strip() or compass8(deg)
+    if deg is None or num(deg) == "":
+        direction = f"from {word}" if word else "direction n/a"
+    else:
+        direction = f"from {num(deg)}°" + (f" {word}" if word else "")
+    speed = num(r.get("wind"))
+    return f"{direction}, {speed} mph" if speed != "" else f"{direction}, speed n/a"
+
+
 def unit(gas: str) -> str:
     return gc.gas_unit(gas)
 
@@ -558,14 +590,14 @@ def render_text(m: dict) -> str:
         dur = duration_text(x)
         L.append(f"  {episode_head(x)} [{status}]" + (f" [{dur}]" if dur else ""))
         L.append(f"    {episode_line(x)}" + (f" Map: {map_url(m, x['station'])}" if map_url(m, x['station']) else ""))
-    L += ["", "ALL PERIMETER MONITORS, LATEST READING (station: H2S ppb | CH4 ppm | wind)"]
+    L += ["", "ALL PERIMETER MONITORS, LATEST READING (station: H2S ppb | CH4 ppm | wind from °, mph)"]
     for r in m["monitor_rows"]:
         if r.get("silent"):
             L.append(f"  {r['station']}: {silent_text(r, m['hours'][0] if m['hours'] else '')}")
             continue
         h = latest_cell(m, r, "h2s")[1]
         c = latest_cell(m, r, "ch4")[1]
-        wind = f"{r.get('dir_text') or r.get('dir') or '?'} {num(r.get('wind'))} mph"
+        wind = wind_text(r)
         L.append(f"  {r['station']}: {h} | {c} | {wind}")
     if asof_line(m):
         L.append(f"  {asof_line(m)}")
@@ -657,7 +689,7 @@ def _legend(m: dict, gas: str, k: int) -> str:
 
 def _latest_table(m: dict) -> str:
     head = (f'<tr><th style="{_TH}">Station</th><th style="{_TH}">H2S ppb</th>'
-            f'<th style="{_TH}">CH4 ppm</th><th style="{_TH}">Wind</th></tr>')
+            f'<th style="{_TH}">CH4 ppm</th><th style="{_TH}">Wind (from °, mph)</th></tr>')
     body = ""
     for r in m["monitor_rows"]:
         if r.get("silent"):
@@ -677,7 +709,7 @@ def _latest_table(m: dict) -> str:
                 cells += f'<td style="{_TD}background:#fde4b8;"><b>{e(txt)}</b></td>'
             else:
                 cells += f'<td style="{_TD}">{e(txt)}</td>'
-        wind = f"{r.get('dir_text') or r.get('dir') or '?'} {num(r.get('wind'))} mph"
+        wind = wind_text(r)
         body += f'<tr><td style="{_TD}"><b>{e(r["station"])}</b></td>{cells}<td style="{_TD}white-space:nowrap;">{e(wind)}</td></tr>'
     asof = asof_line(m)
     asof_html = (f'<div style="font-family:{SANS};font-size:13px;line-height:20px;color:{MON_MUTED};'

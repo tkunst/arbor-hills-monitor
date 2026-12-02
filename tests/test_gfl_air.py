@@ -2114,3 +2114,37 @@ def test_run_summary_says_max_and_err_never_sets_it():
     _, text, html = _email([_opened("MS-3", "ch4", 45.0, BATCH_MS)], rows, latest)
     assert "Max: H2S below detection limit, 45 ppm methane." in text and "Highest" not in text + html
     assert "900" not in text.split("EPISODES")[0]
+
+
+# --- Wind cell in the latest-reading table (2026-12-02) ----------------------------
+# The 12/2 screening email printed "51 1.1 mph": a transient 503 on the extended field
+# list made the client fall back to core fields (no Direction_Text), and the cell then
+# showed bare degrees with no label. The cell now always says direction (from, degrees +
+# compass word) and speed (mph), whether or not Direction_Text came back.
+
+@pytest.mark.parametrize("deg,word", [
+    (0, "N"), (22, "N"), (23, "NE"), (51, "NE"), (103, "E"), (155, "SE"), (158, "S"),
+    (181, "S"), (203, "SW"), (212, "SW"), (258, "W"), (293, "NW"), (338, "N"), (359, "N"),
+])
+def test_compass8_matches_source_bins(deg, word):
+    # Bins checked against the feed's own Direction_Text on 12/1-12/2/2026 readings
+    # (e.g. 155 -> SE, 158 -> S, 198 -> S, 203 -> SW, 258 -> W, 293 -> NW).
+    assert gr.compass8(deg) == word
+
+
+def test_compass8_missing():
+    assert gr.compass8(None) == "" and gr.compass8("x") == ""
+
+
+def test_wind_text_uses_source_label_when_present():
+    assert gr.wind_text({"dir": 51, "dir_text": "NE", "wind": 1.1}) == "from 51° NE, 1.1 mph"
+
+
+def test_wind_text_derives_label_on_core_field_fallback():
+    # No Direction_Text (the 12/2 fallback): still labeled, never a bare number.
+    assert gr.wind_text({"dir": 186, "dir_text": "", "wind": 0}) == "from 186° S, 0 mph"
+
+
+def test_wind_text_missing_pieces():
+    assert gr.wind_text({"dir": None, "dir_text": "", "wind": 1.1}) == "direction n/a, 1.1 mph"
+    assert gr.wind_text({"dir": 51, "dir_text": "", "wind": None}) == "from 51° NE, speed n/a"
