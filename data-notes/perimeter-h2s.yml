@@ -36,15 +36,22 @@
 # maxima in release_md, dashboard shows CH4 values (only H2S is label-only), MS-5/MS-3 'varying'
 # softened, 'since noon on October 9', MS-1/MS-6 caveat on the no->=30 sentence, 9/30 gap).
 
+# The 2026-12-02 refresh (Trisha: flag MS-5, leave MS-2) re-queried the feed through 2026-12-02 16:00 ET
+# (queried ~16:50 ET) and changed only the MS-2/MS-4/MS-5 sentence: the 11/20 text said all three
+# read exactly 0.0 since the evening of 11/11, but MS-5's last non-zero was 0.1 ppb at 2026-11-23
+# 20:00 ET (209 hours of exactly 0.0 since, CH4 varying), MS-2 read 0.1-0.2 ppb on 12/1-12/2 and
+# MS-4 0.1-1.2 ppb on 11/21, 11/24, 12/1, 12/2. Re-verified unchanged: MS-1/MS-6 H2S null since
+# 2026-10-19 13:00 ET; maxima since noon 10/9 (MS-2 3.9, MS-3 10.4, MS-4 4.3, MS-5 13.4); no hourly
+# H2S >= 30 ppb after 2026-09-14. release_md (bundle notes, its own status date) is unchanged.
 id: perimeter-h2s
-as_of: "November 20, 2026, 3:00 p.m. ET"
+as_of: "December 2, 2026, 4:00 p.m. ET"
 
 # Summary line for the "collapsed" variant (homepage; Trisha 2026-11-11: named after the dataset it describes).
-collapsed_title: "* Perimeter air-monitoring data-quality note (updated November 20, 2026)"
+collapsed_title: "* Perimeter air-monitoring data-quality note (updated December 2, 2026)"
 
 # Rendered inside <p class="data-quality-note"> (variant "callout") on every page.
 html: >-
-  <strong>Data-quality note (updated November 20, 2026):</strong>
+  <strong>Data-quality note (updated December 2, 2026):</strong>
   for long stretches, several fence-line stations' hydrogen-sulfide (H2S) channels have
   reported a single constant value, or no value at all, while the station kept reporting and
   its methane channel kept varying. A sensor in clean air can legitimately read 0.0 for weeks
@@ -66,8 +73,9 @@ html: >-
   most hours with small values in some (up to 10.4&nbsp;ppb since noon on October 9).
   MS-2, MS-4 and MS-5 also read 0.0&nbsp;ppb in most hours, with scattered small values
   since noon on October 9 (up to 3.9, 4.3 and
-  13.4&nbsp;ppb); since the evening of November 11 all three have read exactly
-  0.0 every hour while their methane channels keep varying. <strong>Earlier:</strong> MS-1 read a constant 3.0 or 3.1&nbsp;ppb from
+  13.4&nbsp;ppb). MS-5 has read exactly 0.0 every hour since 9&nbsp;p.m. on November 23
+  while its methane channel keeps varying; MS-2 and MS-4 read 0.0 in most hours, with
+  occasional values of 0.1 to 1.2&nbsp;ppb (most recently on December 2). <strong>Earlier:</strong> MS-1 read a constant 3.0 or 3.1&nbsp;ppb from
   May 28, 2025 to May 28, 2026, starting the same hour MS-5 and MS-6 went flat; MS-3 read
   a constant 5.4&nbsp;ppb from July 15 to October 16, 2025, and 3.1&nbsp;ppb from November
   24 to December 1, 2025, the same value MS-1 and MS-6 read in those hours. MS-5 read 0.0
@@ -88,12 +96,12 @@ html: >-
   30&nbsp;ppb since (MS-1 and MS-6 have reported no hydrogen-sulfide value since
   October 19). These are observations from GFL's public perimeter
   feed, hosted by Barr Engineering; the cause has not been publicly confirmed by GFL, EGLE
-  or Barr Engineering. Status as of November 20, 2026, 3:00&nbsp;p.m.&nbsp;ET.
+  or Barr Engineering. Status as of December 2, 2026, 4:00&nbsp;p.m.&nbsp;ET.
 
 # Rendered as the text of a page footer (variant "footer").
 footer_html: >-
   Arbor Hills Monitor, an independent project of Landfill Records Project LLC. Fence-line readings come from the operator's public perimeter
-  feed, hosted by Barr Engineering; as of November 20, 2026, several stations'
+  feed, hosted by Barr Engineering; as of December 2, 2026, several stations'
   hydrogen-sulfide readings have known data-quality problems (see the data-quality note).
 
 # Markdown for the GitHub release notes and the README inside the release zip.

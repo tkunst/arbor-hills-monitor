@@ -1052,12 +1052,16 @@ gfl_air:
   # than a year while neighboring stations vary. start inclusive, end exclusive, in
   # America/Detroit local time ('YYYY-MM-DD' or 'YYYY-MM-DDTHH:MM'). Update this list
   # whenever the data-quality note changes. (A value the feed labels ERR is always suspect.)
+  # Exception (Trisha 2026-12-02): MS-5 flagged after ~9 days of exact 0.0, sooner than the >1-year rule.
   suspect_sensors:
     - {station: MS-1, gas: h2s, start: "2025-05-28", end: "2026-05-29", note: "constant 3.0 or 3.1 ppb from May 28, 2025 to May 28, 2026"}
     - {station: MS-2, gas: h2s, start: "2025-06-30", end: "2026-09-25", note: "constant 0.0 ppb from June 30, 2025 to September 24, 2026"}
     - {station: MS-3, gas: h2s, start: "2025-07-15", end: "2025-10-17", note: "constant 5.4 ppb from July 15 to October 16, 2025"}
     - {station: MS-5, gas: h2s, start: "2025-05-28", end: "2026-09-16", note: "constant 0.0 ppb from May 28, 2025 to September 16, 2026"}
     - {station: MS-6, gas: h2s, start: "2025-05-28", end: "2026-09-29T11:00", note: "constant 3.0 to 3.2 ppb from May 28, 2025 to 10 a.m. September 29, 2026"}
+    # Ongoing (Trisha 2026-12-02): end far in the future until MS-5 reports a non-zero H2S again;
+    # then set end to that hour.
+    - {station: MS-5, gas: h2s, start: "2026-11-23T21:00", end: "9999-12-31", note: "constant 0.0 ppb since 9 p.m. November 23, 2026 while its methane varies (ongoing)"}
   # Anti-stampede: if one poll yields more new readings than this (e.g. the source
   # reinserts the whole table, bumping every OBJECTID), re-baseline instead of
   # blasting the case file (mirrors wds.max_new_wds_alerts_per_run /
