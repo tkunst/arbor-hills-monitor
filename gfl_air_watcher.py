@@ -560,6 +560,7 @@ def run() -> int:
             lines.extend(avg_lines)
             has_exceedance = has_exceedance or avg_exc
 
+    recipients, owner_only = None, False
     if lines:
         if has_exceedance:
             tag = "URGENT"
@@ -568,6 +569,19 @@ def run() -> int:
         else:
             tag = "GFL air anomaly"
         subject = f"[{tag}] Arbor Hills GFL perimeter air: {len(lines)} flagged reading(s)"
+        # Anomaly-only emails (sentinel / no-data / test markers, no exceedance, no watch)
+        # go to Trisha's own addresses only (Trisha 2026-12-02); urgent exceedances keep
+        # the full list. Owner set = config unsubscribe.owner_addresses + the
+        # MONITOR_OWNER_EMAILS secret; if both are empty, fall back to the committed
+        # `alert_recipients` (Trisha's catch-all), never to ALERT_RECIPIENTS_EXTRA.
+        owner_only = not has_exceedance and not has_watch
+        if owner_only:
+            recipients = sorted(ea.load_owner_emails(cfg)) or list(cfg.get("alert_recipients") or [])
+    if lines and owner_only and not recipients:
+        # An EMPTY list would make send_email fall back to the whole list, so skip.
+        print("[gfl-air]   anomaly-only alert NOT sent: no owner address configured "
+              "(unsubscribe.owner_addresses / MONITOR_OWNER_EMAILS / alert_recipients)")
+    elif lines:
         try:
             # Plain text (format_alert_body) + the layout-C HTML part (ADR 075).
             html_body = render_urgent_html(
@@ -580,7 +594,7 @@ def run() -> int:
                                             thresholds, watch_thresholds,
                                             h2s_averaged=h2s_averaged,
                                             h2s_window_hours=h2s_avg_window_hours), cfg,
-                          html=html_body)
+                          recipients=recipients, html=html_body)
             print(f"[gfl-air]   emailed: {subject}")
         except Exception as e:  # noqa: BLE001 — alert best-effort; readings recorded
             print(f"[gfl-air]   readings recorded but alert email FAILED: {e}")

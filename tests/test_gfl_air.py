@@ -477,6 +477,7 @@ def test_over_cap_rebaselines_without_blasting(monkeypatch):
 
 
 def test_sentinel_reading_surfaced_not_measured(monkeypatch):
+    monkeypatch.setenv("MONITOR_OWNER_EMAILS", "owner@example.org")   # anomaly-only -> owner (12/2)
     fake, sent = _wire(monkeypatch)
     base = [_reading(100 + i, s, 0.0, 5.0) for i, s in enumerate(STATIONS)]
     monkeypatch.setattr(gw.gc, "fetch_baseline", lambda c, station_prefix="MS-": list(base))
@@ -2263,3 +2264,58 @@ def test_how_to_read_section_order():
                                "Where each level is measured"))):
         idx = [part.index(k) for k in keys]
         assert idx == sorted(idx), keys
+
+
+# --- Anomaly-only alerts go to Trisha only (Trisha 2026-12-02) ----------------------
+
+def _wire_capture(monkeypatch):
+    fake, _ = _wire(monkeypatch)
+    calls = []
+    monkeypatch.setattr(gw.ea, "send_email",
+                        lambda subj, body, c, recipients=None, **kw: calls.append((subj, recipients)))
+    base = [_reading(100 + i, s, 0.0, 5.0) for i, s in enumerate(STATIONS)]
+    monkeypatch.setattr(gw.gc, "fetch_baseline", lambda c, station_prefix="MS-": list(base))
+    monkeypatch.setattr(gw.gc, "fetch_readings", lambda c, since, limit=None: [])
+    gw.run()
+    return calls
+
+
+def test_anomaly_only_email_goes_to_owner_addresses(monkeypatch):
+    monkeypatch.setenv("MONITOR_OWNER_EMAILS", "owner1@example.org,owner2@example.org")
+    monkeypatch.setenv("ALERT_RECIPIENTS_EXTRA", "someone.else@example.org")
+    calls = _wire_capture(monkeypatch)
+    new = [_reading(106, "MS-1", 999.0, 5.0, DAY1)]           # H2S sentinel only
+    monkeypatch.setattr(gw.gc, "fetch_readings",
+                        lambda c, since, limit=None: [r for r in new if r["OBJECTID"] > since])
+    assert gw.run() == 0
+    anom = [c for c in calls if "anomaly" in c[0].lower()]
+    assert len(anom) == 1
+    assert anom[0][1] and "someone.else@example.org" not in anom[0][1]
+    assert {"owner1@example.org", "owner2@example.org"} <= set(anom[0][1])
+
+
+def test_anomaly_only_falls_back_to_committed_list_not_extra(monkeypatch):
+    monkeypatch.delenv("MONITOR_OWNER_EMAILS", raising=False)
+    monkeypatch.setenv("ALERT_RECIPIENTS_EXTRA", "someone.else@example.org")
+    cfg = copy.deepcopy(CFG); cfg["alert_recipients"] = ["catchall@example.org"]
+    monkeypatch.setattr(gw, "load_config", lambda: copy.deepcopy(cfg))
+    calls = _wire_capture(monkeypatch)
+    monkeypatch.setattr(gw, "load_config", lambda: copy.deepcopy(cfg))
+    new = [_reading(106, "MS-1", 999.0, 5.0, DAY1)]
+    monkeypatch.setattr(gw.gc, "fetch_readings",
+                        lambda c, since, limit=None: [r for r in new if r["OBJECTID"] > since])
+    assert gw.run() == 0
+    anom = [c for c in calls if "anomaly" in c[0].lower()]
+    assert len(anom) == 1 and anom[0][1] == ["catchall@example.org"]
+
+
+def test_anomaly_only_with_no_owner_address_is_not_sent_to_the_full_list(monkeypatch):
+    # An empty recipients list would make send_email use the WHOLE list; it must skip instead.
+    monkeypatch.delenv("MONITOR_OWNER_EMAILS", raising=False)
+    monkeypatch.setenv("ALERT_RECIPIENTS_EXTRA", "someone.else@example.org")
+    calls = _wire_capture(monkeypatch)
+    new = [_reading(106, "MS-1", 999.0, 5.0, DAY1)]
+    monkeypatch.setattr(gw.gc, "fetch_readings",
+                        lambda c, since, limit=None: [r for r in new if r["OBJECTID"] > since])
+    assert gw.run() == 0
+    assert not [c for c in calls if "anomaly" in c[0].lower()]
