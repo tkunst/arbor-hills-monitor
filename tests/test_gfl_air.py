@@ -2148,3 +2148,9 @@ def test_wind_text_derives_label_on_core_field_fallback():
 def test_wind_text_missing_pieces():
     assert gr.wind_text({"dir": None, "dir_text": "", "wind": 1.1}) == "direction n/a, 1.1 mph"
     assert gr.wind_text({"dir": 51, "dir_text": "", "wind": None}) == "from 51° NE, speed n/a"
+
+
+def test_benchmarks_drop_the_lel_percentage():
+    # Trisha 2026-12-02: the "about 0.08% of methane's lower explosive limit" line is out
+    # of the email copy.
+    assert not any("explosive" in x.lower() or "0.08%" in x for x in gr.BENCH_ITEMS)

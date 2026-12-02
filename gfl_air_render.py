@@ -75,8 +75,7 @@ BANNER_TITLE = "Automated screening alert — public hourly data"
 BENCH_INTRO = "These alerts compare public hourly readings with two Consent Judgment action levels:"
 BENCH_ITEMS = [
     "Perimeter H2S: 30 ppb, 15-minute rolling average (Consent Judgment, definition T)",
-    "Perimeter methane (CH4): 40 ppm, 15-minute rolling average (Consent Judgment, definition U). "
-    "That is about 0.08% of methane's lower explosive limit.",
+    "Perimeter methane (CH4): 40 ppm, 15-minute rolling average (Consent Judgment, definition U)",
 ]
 BENCH_FLAG = "A reading is flagged only when its raw, unrounded value is strictly above the benchmark."
 
