@@ -603,7 +603,7 @@ def event_pairs(m: dict) -> list[tuple[str, str]]:
     if m["unexpected"]:
         dq += (f"Listed but not in this monitor's configured roster: {', '.join(m['unexpected'])} "
                f"(not counted toward the {m['n_expected']} expected). ")
-    dq += "No-data and test markers (999, 99999, TEST) are never flagged. The source does not publish calibration status. "
+    dq += "No-data and test markers (999, 99999, TEST) are flagged. The source does not publish calibration status. "
     names = [f"{p['station']} {_GAS_LABEL[p['gas']]}" for p in m["stuck"]]
     if names:
         grid_gases = [g for g in gc.GASES if g in m["gases"] and any(p["gas"] == g for p in m["stuck"])]
