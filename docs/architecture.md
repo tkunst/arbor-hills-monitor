@@ -684,6 +684,15 @@ behavior, update its entry here in the same PR.
   `_Text = TEST` value as a sentinel (anomaly, never an exceedance) and
   `reading_to_measurements` drops it; an urgent/watch reason ends `(source label: X)` when
   the feed prints a word beside the value (e.g. `(source label: ERR)`).
+  **Transient ArcGIS errors (2026-12-02):** `GflAirFetchError.arcgis_code` carries the
+  error body's code. A 5xx (`is_transient_arcgis_error`; live 2026-10-31 and 2026-12-02:
+  code 503 "User couldn't access this resource … mapserver") re-runs the SAME query
+  (`_query_retrying_transient`, 2 × 5 s) before `_query_readings` or
+  `fetch_station_coords` falls back to a smaller field list; only a 400 (a renamed or
+  dropped field) or a 5xx that outlasts the retries falls back, and
+  `FIELDS_FALLBACK_REASON` tells the watcher which it was. Before this, one 503 made the
+  daily run capture the day's readings with the core fields only and exit 1 with a
+  "schema changed" message that was false both times.
 - `gfl_air_watcher.py` — daily poll of the GFL air feed: incremental OBJECTID
   cursor (in the `GFL Air` tab), readings → Measurements (`basis=measured`),
   same-day exceedance alerts via its own classifier. Gated on `gfl_air.enabled`.
