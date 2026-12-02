@@ -1792,7 +1792,8 @@ def test_run_email_carries_the_required_wording_in_both_parts():
                        "strictly above the benchmark", "15-minute rolling averages", "gives hourly values only",
                        "¶6.3 Perimeter Action Level Log", "says nothing about compliance or correction",
                        "Consent Judgment, definition T", "Consent Judgment, definition U",
-                       "once a day", "Detection limits", "Methane has no EGLE health screening level"):
+                       "once a day", "Detection limits",
+                       "Methane has no health screening level from EGLE, US EPA (IRIS), ATSDR or California (OEHHA/CARB)."):
             assert phrase in part.replace("&#x27;", "'"), phrase
     assert gr.FOOTER_SLOT in html                     # per-recipient unsubscribe footer goes here
     low = (text + html).lower()
@@ -1918,7 +1919,7 @@ def test_run_email_seven_day_batch_buckets_and_stays_under_budget():
         opened=res.opened, closed=res.closed, state_after=res.state, readings=readings, monitor_rows=rows,
         watch_thresholds=WT, sentinels=SENT, retrieved_iso="2026-10-13T13:00:00Z", coords=_registry(),
         roster=STATIONS, link="L")
-    assert "168-hour run" in text
+    assert "covered 168 hourly readings" in text and "(167 hours)" in text
     assert "one cell per 5 hours" in html                          # 168 h -> 34 columns
     assert len(html.encode()) < gr.HTML_BUDGET_BYTES
 
@@ -2159,3 +2160,49 @@ def test_benchmarks_drop_the_lel_percentage():
 def test_health_intro_wording():
     # Trisha 2026-12-02: "...is not, by itself, an exceedance of a health benchmark."
     assert gr.HEALTH_INTRO.endswith("is not, by itself, an exceedance of a health benchmark.")
+
+
+# --- Run span + Episodes line (Trisha 2026-12-02) ----------------------------------
+# The 12/2 email said "33-hour run" (33 readings = 32 hours) and "Period Dec 1, 5:00 AM
+# ET to Dec 2, 6:00 AM ET (10:00 UTC to 11:00 UTC)" for five 1-hour episodes.
+
+def test_run_span_counts_readings_and_elapsed_hours():
+    h = [f"2026-12-01T{x:02d}:00:00Z" for x in range(3, 24)] + \
+        [f"2026-12-02T{x:02d}:00:00Z" for x in range(0, 12)]
+    assert len(h) == 33
+    assert gr._run_span_text(h) == ("This run covered 33 hourly readings, Nov 30, 2026, 10:00 PM ET "
+                                    "to Dec 2, 2026, 6:00 AM ET (32 hours).")
+    assert gr._run_span_text(h[:1]) == "This run covered 1 hourly reading, Nov 30, 2026, 10:00 PM ET."
+
+
+def test_utc_span_adds_dates_across_midnight():
+    assert gr.utc_span("2026-12-01T10:00:00Z", "2026-12-01T14:00:00Z") == "10:00 to 14:00 UTC"
+    assert gr.utc_span("2026-12-01T10:00:00Z", "2026-12-02T11:00:00Z") == "Dec 1 10:00 to Dec 2 11:00 UTC"
+
+
+def _ep(st, opened, cleared):
+    return {"station": st, "opened_at": opened,
+            "closed": ({"cleared_at": cleared} if cleared else None)}
+
+
+def _episodes_line(eps, hours):
+    m = {"episodes": eps, "hours": hours, "monitor_rows": [], "n_opened": len(eps),
+         "n_closed": sum(1 for x in eps if x["closed"]), "n_still": sum(1 for x in eps if not x["closed"]),
+         "gases": ["ch4"], "legacy": False, "missing": [], "unexpected": [], "n_expected": 6, "n_rows": 6,
+         "reporting": 6, "registry_available": True, "stuck": {}, "retrieved": "2026-12-02T11:22:00Z"}
+    return dict(gr.event_pairs(m))
+
+
+def test_episodes_line_spans_first_open_to_last_clear():
+    eps = [_ep("MS-2", "2026-12-01T10:00:00Z", "2026-12-01T11:00:00Z"),
+           _ep("MS-5", "2026-12-01T13:00:00Z", "2026-12-01T14:00:00Z")]
+    pairs = _episodes_line(eps, ["2026-11-30T03:00:00Z", "2026-12-02T11:00:00Z"])
+    assert "Period" not in pairs
+    assert pairs["Episodes"] == "Dec 1, 2026, 5:00 AM to 9:00 AM ET (10:00 to 14:00 UTC)"
+
+
+def test_episodes_line_still_above_runs_to_end_of_batch():
+    eps = [_ep("MS-4", "2026-12-01T10:00:00Z", None)]
+    pairs = _episodes_line(eps, ["2026-11-30T03:00:00Z", "2026-12-02T11:00:00Z"])
+    assert pairs["Episodes"] == ("Dec 1, 2026, 5:00 AM to Dec 2, 6:00 AM ET "
+                                 "(Dec 1 10:00 to Dec 2 11:00 UTC); still above at the end of the run")

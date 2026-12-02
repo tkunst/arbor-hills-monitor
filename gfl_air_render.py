@@ -96,7 +96,7 @@ HEALTH_ITEMS = [
 ]
 ODOR_LINE = ("California Air Resources Board ambient air quality standard, 30 ppb (0.03 ppm), 1-hour "
              "average, adopted in 1969 for odor control, not as a health level.")
-NO_METHANE_HEALTH = "Methane has no EGLE health screening level."
+NO_METHANE_HEALTH = "Methane has no health screening level from EGLE, US EPA (IRIS), ATSDR or California (OEHHA/CARB)."
 
 IS_NOT_LEAD = ("This is an automated screening alert from public hourly data. It is NOT a formal "
                "determination that a Consent Judgment action level was exceeded. It does NOT establish "
@@ -203,6 +203,35 @@ def utc_hm(iso: str) -> str:
         return datetime.fromisoformat(str(iso).replace("Z", "+00:00")).astimezone(timezone.utc).strftime("%H:%M UTC")
     except (TypeError, ValueError):
         return ""
+
+
+def _utc(iso: str):
+    try:
+        return datetime.fromisoformat(str(iso).replace("Z", "+00:00")).astimezone(timezone.utc)
+    except (TypeError, ValueError):
+        return None
+
+
+def utc_span(a: str, b: str) -> str:
+    """'10:00 to 14:00 UTC' on one UTC date; 'Dec 1 10:00 to Dec 2 11:00 UTC' across
+    midnight UTC, so a long span never reads like a one-hour window."""
+    da, db = _utc(a), _utc(b)
+    if da is None or db is None:
+        return ""
+    if da.date() == db.date():
+        return f"{da:%H:%M} to {db:%H:%M} UTC"
+    return f"{da:%b} {da.day} {da:%H:%M} to {db:%b} {db.day} {db:%H:%M} UTC"
+
+
+def _run_span_text(h: list) -> str:
+    """Lede sentence for the batch: number of hourly readings AND elapsed hours (33
+    readings from 10 PM to 6 AM next-day-but-one is 32 hours, not a "33-hour run")."""
+    n = len(h)
+    if n == 1:
+        return f"This run covered 1 hourly reading, {et_short(h[0])}."
+    a, b = _utc(h[0]), _utc(h[-1])
+    span = (f" ({round((b - a).total_seconds() / 3600):g} hours)" if a and b else "")
+    return f"This run covered {n} hourly readings, {et_short(h[0])} to {et_short(h[-1])}{span}."
 
 
 def _when(iso: str, first_iso: str) -> str:
@@ -378,8 +407,7 @@ def _highest_phrase(m: dict) -> str:
 def lede_text(m: dict) -> tuple[str, str]:
     """(first sentence, counts sentence + max)."""
     h = m["hours"]
-    first = (f"This {len(h)}-hour run covered {et_short(h[0])} to {et_short(h[-1])}." if h else
-             "This run had no readings.")
+    first = (_run_span_text(h) if h else "This run had no readings.")
     counts = (f"{m['n_opened']} episode(s) opened, {m['n_closed']} returned below, "
               f"{m['n_still']} still above at the end of the run.")
     return first, counts + " " + _highest_phrase(m)
@@ -521,10 +549,24 @@ def silent_text(r: dict, batch_start: str = "") -> str:
 
 def event_pairs(m: dict) -> list[tuple[str, str]]:
     eps = m["episodes"]
-    isos = [x.get("opened_at", "") for x in eps] + [x["closed"]["cleared_at"] for x in eps if x["closed"]] + \
-        [r["as_of"] for r in m["monitor_rows"] if r.get("as_of")]
-    isos = sorted(i for i in isos if i)
-    period = f"{et_short(isos[0])} to {et_short(isos[-1])} ({utc_hm(isos[0])} to {utc_hm(isos[-1])})" if isos else "n/a"
+    # Episodes span = first episode start to last return below (Trisha 12/2: the old
+    # "Period" ran to the newest reading of ANY station, so 1-hour episodes read as 25 h).
+    # An episode still above at the end runs to the batch's last reading, and says so.
+    opens = sorted(x.get("opened_at", "") for x in eps if x.get("opened_at"))
+    ends = [x["closed"]["cleared_at"] for x in eps if x["closed"] and x["closed"].get("cleared_at")]
+    still = any(not x["closed"] for x in eps)
+    if still and m["hours"]:
+        ends.append(m["hours"][-1])
+    ends = sorted(ends)
+    if opens and ends:
+        a, b = opens[0], max(ends[-1], opens[0])
+        period = f"{et_short(a).removesuffix(' ET')} to {_when(b, a)} ET ({utc_span(a, b)})"
+        if still:
+            period += "; still above at the end of the run"
+    elif opens:
+        period = f"from {et_short(opens[0])} ({utc_hm(opens[0])})"
+    else:
+        period = "n/a"
     status = f"{m['n_opened']} newly detected; {m['n_closed']} returned below; {m['n_still']} still above"
     dq = f"{m['reporting']} of {m['n_expected']} stations reporting"
     dq += (" (expected count is the legacy default; gfl_air.expected_stations not configured). "
@@ -549,7 +591,7 @@ def event_pairs(m: dict) -> list[tuple[str, str]]:
     return [
         ("Facility", FACILITY), ("Responsible party", RESPONSIBLE), ("Authority", AUTHORITY),
         ("Event IDs", ", ".join(x.get("event_id", "") for x in eps)), ("Status", status),
-        ("Period", period),
+        ("Episodes", period),
         ("Source", f"GFL public perimeter-air dashboard, retrieved {et_short(m['retrieved'])} ({utc_hm(m['retrieved'])})"),
         ("Data quality", dq),
     ]
