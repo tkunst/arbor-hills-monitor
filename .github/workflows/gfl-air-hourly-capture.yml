@@ -9,6 +9,54 @@ on:
   schedule:
     - cron: "23 * * * *"    # hourly, off the hour (readings land on the hour)
   workflow_dispatch: {}
+  # 2026-12-02: GitHub has delivered this repo's `schedule` events hours late and
+  # dropped most of them since late August 2026 (platform-wide; see
+  # docs/decisions/026 addendum + github.com/orgs/community/discussions/207346).
+  # Measured: this "hourly" job ran 3-5 times a day in October and 1-3 in late
+  # November. `workflow_run` events are delivered promptly, so every other
+  # scheduled workflow in the repo also kicks a capture when it completes (any
+  # conclusion). The capture is idempotent (Drive-derived cursor; "no new
+  # readings" exits 0 in ~30 s), and the concurrency group below collapses a
+  # burst into one running + one pending run (the rest show as cancelled, not
+  # failed). tests/test_workflow_triggers.py keeps this list equal to the set of
+  # scheduled workflows, so a new watcher must be added here too. Chain depth
+  # stays at 2 (schedule -> here); workflows that are themselves workflow_run-
+  # triggered (fulltext-index, pages, dependabot-auto-merge) are deliberately
+  # NOT listed. The real fix is an external scheduler calling workflow_dispatch
+  # (docs/external-scheduler.md); this piggyback is the no-infrastructure part.
+  workflow_run:
+    workflows:
+      - "archive"
+      - "civicclerk-archive"
+      - "daily"
+      - "egle-newsroom-watch"
+      - "findings-feed"
+      - "gfl-air"
+      - "gfl-feed-snapshot"
+      - "gfl-info-site-watch"
+      - "govqa-watch"
+      - "meeting-watch"
+      - "mmd-watch"
+      - "mmpc-archive"
+      - "mpart-watch"
+      - "nsite-active-public-notices-watch"
+      - "nsite-complaints-watch"
+      - "nsite-compliance-actions-watch"
+      - "nsite-evaluations-watch"
+      - "nsite-permits-watch"
+      - "nsite-submissions-watch"
+      - "nsite-violations-watch"
+      - "pfas-pws-watch"
+      - "pfas-watch"
+      - "public-comment"
+      - "report-tracker"
+      - "ride-docs-watch"
+      - "ride-watch"
+      - "ridgewood-reverify"
+      - "ridgewood"
+      - "rop-watch"
+      - "wds-archive"
+    types: [completed]
 
 permissions:
   contents: read

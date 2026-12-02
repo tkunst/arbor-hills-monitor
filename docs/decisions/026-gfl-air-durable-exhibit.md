@@ -178,3 +178,21 @@ steps in (and the daily run's Sheet cursor shares the same blind spot).
 **Real-specimen check.** With a cursor three hours behind the live feed and the upload
 stubbed out, the job fetched and captured 15 readings (MS-2 to MS-6, 3 hours; MS-1 is
 silent), each with all 14 source fields in `raw`.
+
+**Addendum 2026-12-02 — the "hourly" capture was never hourly.** GitHub's `schedule`
+event has been delivered hours late and mostly dropped, for every scheduled workflow in
+this repo, since late August 2026 (platform-wide; github.com/orgs/community/discussions/207346,
+unanswered by GitHub staff as of 2026-12-02; `workflow_dispatch` runs start within seconds).
+Measured from the run history: `gfl-air-hourly-capture` (cron `23 * * * *`) ran 3-5 times a
+day through October and 1-3 a day in late November; `egle-newsroom-watch` (cron every 3 h)
+2-5 a day; the daily `gfl-air` (cron 13:00 UTC) fired 4-10 hours late every day since at
+least 2026-09-23 and ran at 03:16 UTC on 2026-12-01; the monthly `gfl-feed-snapshot` never
+started on 2026-12-02 (dispatched by hand). So the capture window this ADR set at "about an
+hour" was really 8-12 hours. Two-part fix: (1) in-repo, no infrastructure —
+`gfl-air-hourly-capture.yml` also triggers on `workflow_run: completed` of every other
+scheduled workflow (promptly delivered), ~30 scattered captures a day, pinned by
+`tests/test_workflow_triggers.py`; (2) an external scheduler (Cloudflare Worker cron)
+calling `workflow_dispatch` for the hourly capture, the daily `gfl-air` at 13:00 UTC and the
+monthly snapshot — runbook in `docs/external-scheduler.md`; it needs a fine-grained GitHub
+token and a Worker deploy, which are Trisha's to create. The cron triggers stay in every
+workflow as the fallback.
