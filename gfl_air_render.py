@@ -131,7 +131,7 @@ RECORD_ITEMS = [
     # number-labelled 7.0 ppb (same 2024-2026); CH4 BDL only at 0 or -1, smallest number 1 ppm.
     "Detection limits: the feed does not publish them, but its labels imply them. It labels H2S readings "
     "under 7 ppb as BDL (below detection limit), and methane readings of 0 ppm or less. The smallest values "
-    "it reports as numbers are 7 ppb H2S and 1 ppm methane. The H2S figure is above some of the health "
+    "it reports as numbers are 7 ppb H2S and 1 ppm methane. The H2S detectable limit is above some of the health "
     "benchmarks listed above, such as the EPA reference concentration (about 1.4 ppb).",
 ]
 SUSPECT_FOOT_TAIL = ("These periods come from the perimeter-air dataset's data-quality note. Values are "
@@ -547,6 +547,29 @@ def silent_text(r: dict, batch_start: str = "") -> str:
     return "no data at all this run (no H2S, methane or wind)"
 
 
+def _and(xs: list[str]) -> str:
+    xs = list(xs)
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " or " + xs[-1]
+
+
+def silent_channels(m: dict) -> dict:
+    """{gas: [stations]} whose gas channel has NO value in any hour of this run while
+    the same station's other gas kept reporting (Trisha 12/2: MS-1 and MS-6 H2S have
+    been empty since Oct 19, 2026 but the email said "No stuck sensor noted"). Derived
+    from the run's own readings, so it needs no hand-kept config."""
+    out: dict = {}
+    series, sent = m.get("series") or {}, m.get("sentinels")
+    for gas in gc.GASES:
+        others = [g for g in gc.GASES if g != gas]
+        sts = [st for st in (m.get("stations") or [])
+               if series.get(st)
+               and all(gc.is_no_data(r, gas, sent) for r in series[st].values())
+               and any(not gc.is_no_data(r, o, sent) for r in series[st].values() for o in others)]
+        if sts:
+            out[gas] = sts
+    return out
+
+
 def event_pairs(m: dict) -> list[tuple[str, str]]:
     eps = m["episodes"]
     # Episodes span = first episode start to last return below (Trisha 12/2: the old
@@ -586,14 +609,20 @@ def event_pairs(m: dict) -> list[tuple[str, str]]:
         grid_gases = [g for g in gc.GASES if g in m["gases"] and any(p["gas"] == g for p in m["stuck"])]
         where = (f" (lilac in the {' and '.join(_GAS_LABEL[g] for g in grid_gases)} grid)" if grid_gases else "")
         dq += f"Stuck sensor noted: {', '.join(names)}{where}; details in the note at the end."
-    else:
-        dq += "No stuck sensor noted for this period."
+    silent = silent_channels(m)
+    for gas, sts in silent.items():
+        dq += (f"{_GAS_LABEL[gas]} sensor silent: no {_GAS_LABEL[gas]} value from {_and(sts)} in any hour "
+               f"of this run, while {'its' if len(sts) == 1 else 'their'} "
+               f"{' and '.join(_GAS_LABEL[g] for g in gc.GASES if g != gas)} kept reporting. "
+               f"Treat that {_GAS_LABEL[gas]} as missing, not as clean air. ")
+    if not names and not silent:
+        dq += "No stuck or silent sensor noted for this run."
     return [
         ("Facility", FACILITY), ("Responsible party", RESPONSIBLE), ("Authority", AUTHORITY),
         ("Event IDs", ", ".join(x.get("event_id", "") for x in eps)), ("Status", status),
         ("Episodes", period),
         ("Source", f"GFL public perimeter-air dashboard, retrieved {et_short(m['retrieved'])} ({utc_hm(m['retrieved'])})"),
-        ("Data quality", dq),
+        ("Data quality", dq.strip()),
     ]
 
 
@@ -663,27 +692,41 @@ def _row(inner: str, pad: str = "18px 28px 0 28px") -> str:
     return f'<tr><td style="padding:{pad};">{inner}</td></tr>'
 
 
-def _h2(title: str, tail: str = "", count=None) -> str:
+# "How to read this alert" is set small (Trisha 2026-12-02): its smallest text (the 12px
+# subheads and Event-detail labels) is 8 pt, and every other size in the section keeps
+# its ratio to that, i.e. scaled by 8pt/12px. Sizes elsewhere in the email are unchanged.
+SMALL_SCALE = 8 / 12
+
+
+def _fs(px: float, small: bool = False) -> str:
+    """A CSS length: 'Npx' normally; in the small section, px * SMALL_SCALE in pt."""
+    if not small:
+        return f"{px:g}px"
+    return f"{round(px * SMALL_SCALE, 1):g}pt"
+
+
+def _h2(title: str, tail: str = "", count=None, small: bool = False) -> str:
     c = f' <span style="font-weight:normal;color:{MON_MUTED};">({count})</span>' if count is not None else ""
-    t = f' <span style="font-weight:normal;font-size:14px;color:{MON_MUTED};">{e(tail)}</span>' if tail else ""
-    return _row(f'<div style="font-family:{SERIF};font-size:18px;line-height:24px;font-weight:bold;color:{MON_FG};'
+    t = f' <span style="font-weight:normal;font-size:{_fs(14, small)};color:{MON_MUTED};">{e(tail)}</span>' if tail else ""
+    return _row(f'<div style="font-family:{SERIF};font-size:{_fs(18, small)};line-height:{_fs(24, small)};font-weight:bold;color:{MON_FG};'
                 f'border-bottom:1px solid {MON_BORDER};padding-bottom:6px;">{e(title)}{c}{t}</div>', "26px 28px 4px 28px")
 
 
-def _h3(text: str) -> str:
-    return _row(f'<div style="font-family:{SANS};font-size:12px;line-height:18px;letter-spacing:0.5px;'
+def _h3(text: str, small: bool = False) -> str:
+    return _row(f'<div style="font-family:{SANS};font-size:{_fs(12, small)};line-height:{_fs(18, small)};letter-spacing:0.5px;'
                 f'text-transform:uppercase;font-weight:bold;color:{MON_FG};">{e(text)}</div>', "16px 28px 0 28px")
 
 
-def _p(html_text: str, size: int = 14, color: str = MON_MUTED, pad: str = "4px 28px 0 28px") -> str:
-    return _row(f'<div style="font-family:{SERIF};font-size:{size}px;line-height:{int(size * 1.55)}px;'
+def _p(html_text: str, size: int = 14, color: str = MON_MUTED, pad: str = "4px 28px 0 28px",
+       small: bool = False) -> str:
+    return _row(f'<div style="font-family:{SERIF};font-size:{_fs(size, small)};line-height:{_fs(int(size * 1.55), small)};'
                 f'color:{color};">{html_text}</div>', pad)
 
 
-def _ul(items: list[str]) -> str:
+def _ul(items: list[str], small: bool = False) -> str:
     lis = "".join(f'<li style="margin:0 0 4px 0;">{e(x)}</li>' for x in items)
-    return _row(f'<ul style="margin:4px 0 0 0;padding-left:18px;font-family:{SERIF};font-size:14px;'
-                f'line-height:21px;color:{MON_MUTED};">{lis}</ul>', "2px 28px 0 28px")
+    return _row(f'<ul style="margin:4px 0 0 0;padding-left:18px;font-family:{SERIF};font-size:{_fs(14, small)};'
+                f'line-height:{_fs(21, small)};color:{MON_MUTED};">{lis}</ul>', "2px 28px 0 28px")
 
 
 def _chip(text: str, *, suspect: bool = False) -> str:
@@ -808,29 +851,29 @@ def render_html(m: dict) -> str:
         rows += _row(f'<a href="{href}" style="display:inline-block;font-family:{SANS};font-size:14px;line-height:20px;'
                      f'color:{MON_LINK};text-decoration:none;border:1px solid {MON_LINK};border-radius:4px;'
                      f'padding:8px 14px;">Live dashboard &rarr;</a>', "20px 28px 4px 28px")
-    rows += _h2("How to read this alert")
-    rows += _h3("Benchmarks") + _p(e(BENCH_INTRO)) + _ul(BENCH_ITEMS) + _p(e(BENCH_FLAG))
-    rows += _h3("H2S health benchmarks") + _p(e(HEALTH_INTRO)) + _ul(HEALTH_ITEMS)
-    rows += _p(f"<b>H2S odor standard:</b> {e(ODOR_LINE)}") + _p(e(NO_METHANE_HEALTH))
+    rows += _h2("How to read this alert", small=True)
+    rows += _h3("Benchmarks", small=True) + _p(e(BENCH_INTRO), small=True) + _ul(BENCH_ITEMS, small=True) + _p(e(BENCH_FLAG), small=True)
+    rows += _h3("H2S health benchmarks", small=True) + _p(e(HEALTH_INTRO), small=True) + _ul(HEALTH_ITEMS, small=True)
+    rows += _p(f"<b>H2S odor standard:</b> {e(ODOR_LINE)}", small=True) + _p(e(NO_METHANE_HEALTH), small=True)
     lead = e(IS_NOT_LEAD).replace("NOT a formal determination", "<b>NOT a formal determination</b>") \
         .replace("does NOT establish", "does <b>NOT</b> establish")
-    rows += _h3("What this alert is, and is not") + _p(lead) + _ul(IS_NOT_ITEMS)
+    rows += _h3("What this alert is, and is not", small=True) + _p(lead, small=True) + _ul(IS_NOT_ITEMS, small=True)
     trs = ""
     for k, v in event_pairs(m):
         val = e(v)
         if k == "Source" and href:
             val = val.replace("GFL public perimeter-air dashboard",
                               f'<a href="{href}" style="color:{MON_LINK};">GFL public perimeter-air dashboard</a>', 1)
-        trs += (f'<tr><td valign="top" style="font-family:{SANS};font-size:12px;line-height:18px;color:{MON_MUTED};'
+        trs += (f'<tr><td valign="top" style="font-family:{SANS};font-size:{_fs(12, True)};line-height:{_fs(18, True)};color:{MON_MUTED};'
                 f'padding:4px 12px 4px 0;white-space:nowrap;">{e(k)}</td><td valign="top" style="font-family:{SERIF};'
-                f'font-size:14px;line-height:21px;color:{MON_FG};padding:4px 0;">{val}</td></tr>')
-    rows += _h3("Event details") + _row(f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">{trs}</table>', "10px 28px 0 28px")
-    rows += _h3("Where each level is measured") + _ul(WHERE_ITEMS) + _p(e(REGIMES))
-    rows += _h3("Record and timing") + _ul(RECORD_ITEMS)
+                f'font-size:{_fs(14, True)};line-height:{_fs(21, True)};color:{MON_FG};padding:4px 0;">{val}</td></tr>')
+    rows += _h3("Event details", small=True) + _row(f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">{trs}</table>', "10px 28px 0 28px")
+    rows += _h3("Where each level is measured", small=True) + _ul(WHERE_ITEMS, small=True) + _p(e(REGIMES), small=True)
+    rows += _h3("Record and timing", small=True) + _ul(RECORD_ITEMS, small=True)
     foot = suspect_footnote(m)
     if foot:
         name, rest = foot.split(": ", 1)
-        rows += _p(f'<span style="font-size:13px;"><b>{e(name)}:</b> {e(rest)}</span>')
+        rows += _p(f'<span style="font-size:{_fs(13, True)};"><b>{e(name)}:</b> {e(rest)}</span>', small=True)
     rows += _row("", "8px 28px 0 28px")
     rows += FOOTER_SLOT
     return f"""<!DOCTYPE html>

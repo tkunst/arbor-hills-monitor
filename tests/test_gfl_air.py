@@ -2206,3 +2206,41 @@ def test_episodes_line_still_above_runs_to_end_of_batch():
     pairs = _episodes_line(eps, ["2026-11-30T03:00:00Z", "2026-12-02T11:00:00Z"])
     assert pairs["Episodes"] == ("Dec 1, 2026, 5:00 AM to Dec 2, 6:00 AM ET "
                                  "(Dec 1 10:00 to Dec 2 11:00 UTC); still above at the end of the run")
+
+
+# --- Silent sensor channel + small "How to read" type (Trisha 2026-12-02) -----------
+
+def _silent_model():
+    def row(h2s_text, ch4):
+        return {"H2S": None, "H2S_Text": h2s_text, "CH4": ch4, "CH4_Text": str(ch4)}
+    series = {
+        "MS-1": {"t1": row("NaN", 14.0), "t2": row("NaN", 7.0)},
+        "MS-2": {"t1": {"H2S": 0.0, "H2S_Text": "BDL", "CH4": 4.0, "CH4_Text": "4"}},
+        "MS-6": {"t1": row("NaN", 5.0)},
+    }
+    return {"series": series, "stations": ["MS-1", "MS-2", "MS-6"], "sentinels": SENT}
+
+
+def test_silent_channels_finds_empty_h2s_with_live_methane():
+    assert gr.silent_channels(_silent_model()) == {"h2s": ["MS-1", "MS-6"]}
+
+
+def test_data_quality_never_says_no_stuck_sensor_when_a_channel_is_silent():
+    m = _silent_model()
+    m.update({"episodes": [], "hours": [], "monitor_rows": [], "n_opened": 0, "n_closed": 0, "n_still": 0,
+              "gases": ["h2s", "ch4"], "legacy": False, "missing": [], "unexpected": [], "n_expected": 6,
+              "n_rows": 6, "reporting": 6, "registry_available": True, "stuck": [],
+              "retrieved": "2026-12-02T11:22:00Z"})
+    dq = dict(gr.event_pairs(m))["Data quality"]
+    assert "No stuck sensor noted" not in dq and "No stuck or silent sensor" not in dq
+    assert "H2S sensor silent: no H2S value from MS-1 or MS-6 in any hour of this run" in dq
+    assert "Treat that H2S as missing, not as clean air." in dq
+
+
+def test_small_type_is_8pt_minimum_and_proportional():
+    assert gr._fs(12, True) == "8pt" and gr._fs(18, True) == "12pt" and gr._fs(14, True) == "9.3pt"
+    assert gr._fs(14) == "14px"
+
+
+def test_detection_limit_wording():
+    assert any("The H2S detectable limit is above some of the health benchmarks" in x for x in gr.RECORD_ITEMS)
