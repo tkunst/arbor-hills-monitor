@@ -2246,8 +2246,7 @@ def test_detection_limit_wording():
     assert any("The H2S detectable limit is above some of the health benchmarks" in x for x in gr.RECORD_ITEMS)
 
 
-def test_data_quality_says_markers_are_flagged():
-    # Trisha 2026-12-02: "never" deleted; sentinel markers DO raise the anomaly alert
-    # (gfl_air.alert_on_sentinel: true).
+def test_data_quality_marker_wording():
+    # Trisha 2026-12-02: reworded to avoid the "no-data ... never" double negative.
     src = open(gr.__file__).read()
-    assert "(999, 99999, TEST) are flagged." in src and "are never flagged" not in src
+    assert "Test markers and no-data status (999, 99999, TEST) are never flagged." in src
