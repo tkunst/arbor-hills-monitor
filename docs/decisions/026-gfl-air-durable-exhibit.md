@@ -124,6 +124,22 @@ catches upstream deletions or edits. A one-time manual full snapshot of the whol
 fields; `mode: all` captured 120 of 120 perimeter readings, each with numeric values,
 labels, and the full raw record.
 
+**Addendum 2026-12-02 — a server error is not a schema change.** The core-field fallback
+fired on 2026-10-31 and 2026-12-02 with the server answering the extended field list with
+an ArcGIS error body `code 503, "User couldn't access this resource
+'gfl/gfl_arbor_hills_public_web_data.mapserver'"`. Both runs captured the day's readings
+(137 and 198) with the core fields only — no `Relative_Humidity`, `Barometric_Pressure`,
+`Direction_Text`, `Date_Text` — and exited 1 saying the source's schema had changed. It
+had not: the same 14-field query succeeded again minutes later, and a genuinely rejected
+field answers code 400 (both verified live 2026-12-02). The client now keeps the error
+code (`GflAirFetchError.arcgis_code`), re-runs the SAME query twice (5 s apart) after a
+5xx, and only falls back to the core fields on a 400 or a 5xx that outlasts the retries;
+the run log and the exit-1 message then say which one it was (`FIELDS_FALLBACK_REASON`)
+instead of asserting a schema change. The two thin captures stay as they are (immutable
+files); the monthly full-feed snapshot (ADR 063) holds every field for those readings —
+the 2026-11-02 snapshot covers the October gap, and the snapshot dispatched by hand on
+2026-12-02 (the scheduled 14:17 UTC run that day never started) covers the December one.
+
 ## Addendum 2026-10-06 (hourly): capture about every hour
 
 **Why.** The daily run (8am ET) captures every reading since its last poll, so a reading

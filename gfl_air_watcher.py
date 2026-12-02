@@ -366,10 +366,13 @@ def main() -> int:
     global _CAPTURE_FAILED
     _CAPTURE_FAILED = False
     gc.FIELDS_FALLBACK_USED = False
+    gc.FIELDS_FALLBACK_REASON = ""
     rc = run()
     if gc.FIELDS_FALLBACK_USED:
-        print("[gfl-air] the source rejected the extended field list (its schema changed); "
-              "readings were fetched with the core fields only this run.")
+        # The reason comes from the client (a rejected field list vs. a server error
+        # that outlasted the retries) — never assert a schema change here (2026-12-02).
+        why = gc.FIELDS_FALLBACK_REASON or "the extended field list could not be fetched"
+        print(f"[gfl-air] {why}; readings were fetched with the core fields only this run.")
         try:
             capture_on = bool(((load_config().get("gfl_air") or {}).get("capture") or {}).get("enabled"))
         except Exception:  # noqa: BLE001 — unreadable config: stay loud

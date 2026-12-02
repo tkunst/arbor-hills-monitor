@@ -1440,6 +1440,119 @@ def test_query_readings_does_not_retry_network_errors(monkeypatch):
     assert calls == [1]
 
 
+# 2026-10-31 and 2026-12-02: the live server answered the extended field list with an
+# ArcGIS error body `code 503, "User couldn't access this resource ... mapserver"` — a
+# server hiccup, not a renamed field (a real field rejection answers code 400, verified
+# live 2026-12-02). The client misread it as a schema change, captured the day's readings
+# with the core fields only, and the run exited 1. A 5xx now retries the SAME query first.
+
+def _arcgis_err(code):
+    return gc.GflAirFetchError(
+        f"ArcGIS error from U: {{'code': {code}, 'message': 'x', 'details': []}}",
+        arcgis_code=code)
+
+
+def test_query_readings_retries_same_fields_after_transient_503(monkeypatch):
+    calls, slept = [], []
+    monkeypatch.setattr(gc, "_sleep", slept.append)
+
+    def flaky(url, layer, params, **k):
+        calls.append(params["outFields"])
+        if len(calls) == 1:
+            raise _arcgis_err(503)
+        return {"features": []}
+    monkeypatch.setattr(gc, "_query", flaky)
+    gc.FIELDS_FALLBACK_USED = False
+    gc.fetch_readings({"service_url": "U"}, 5)
+    assert calls == [gc._READING_FIELDS, gc._READING_FIELDS]   # same projection, no fallback
+    assert gc.FIELDS_FALLBACK_USED is False
+    assert slept == [gc.TRANSIENT_BACKOFF_S]
+
+
+def test_query_readings_falls_back_only_after_the_503_persists(monkeypatch):
+    calls = []
+    monkeypatch.setattr(gc, "_sleep", lambda s: None)
+
+    def down(url, layer, params, **k):
+        calls.append(params["outFields"])
+        if params["outFields"] == gc._READING_FIELDS:
+            raise _arcgis_err(503)
+        return {"features": []}
+    monkeypatch.setattr(gc, "_query", down)
+    gc.FIELDS_FALLBACK_USED = False
+    gc.FIELDS_FALLBACK_REASON = ""
+    gc.fetch_readings({"service_url": "U"}, 5)
+    assert calls == [gc._READING_FIELDS] * (1 + gc.TRANSIENT_RETRIES) + [gc._CORE_READING_FIELDS]
+    assert gc.FIELDS_FALLBACK_USED is True
+    assert "503" in gc.FIELDS_FALLBACK_REASON and "schema" not in gc.FIELDS_FALLBACK_REASON
+
+
+def test_query_readings_400_is_a_field_rejection_no_retry(monkeypatch):
+    calls = []
+    monkeypatch.setattr(gc, "_sleep", lambda s: pytest.fail("a 400 must not wait and retry"))
+
+    def rejects(url, layer, params, **k):
+        calls.append(params["outFields"])
+        if params["outFields"] == gc._READING_FIELDS:
+            raise _arcgis_err(400)
+        return {"features": []}
+    monkeypatch.setattr(gc, "_query", rejects)
+    gc.FIELDS_FALLBACK_USED = False
+    gc.FIELDS_FALLBACK_REASON = ""
+    gc.fetch_readings({"service_url": "U"}, 5)
+    assert calls == [gc._READING_FIELDS, gc._CORE_READING_FIELDS]
+    assert gc.FIELDS_FALLBACK_USED is True
+    assert "rejected" in gc.FIELDS_FALLBACK_REASON
+
+
+def test_query_readings_network_error_during_retry_propagates(monkeypatch):
+    calls = []
+    monkeypatch.setattr(gc, "_sleep", lambda s: None)
+
+    def flaky(url, layer, params, **k):
+        calls.append(params["outFields"])
+        if len(calls) == 1:
+            raise _arcgis_err(503)
+        raise gc.GflAirFetchError("GET U failed: timed out")
+    monkeypatch.setattr(gc, "_query", flaky)
+    gc.FIELDS_FALLBACK_USED = False
+    with pytest.raises(gc.GflAirFetchError, match="timed out"):
+        gc.fetch_readings({"service_url": "U"}, 5)
+    assert calls == [gc._READING_FIELDS, gc._READING_FIELDS]   # transient fetch error: no thin capture
+    assert gc.FIELDS_FALLBACK_USED is False
+
+
+def test_query_carries_the_arcgis_error_code(monkeypatch):
+    class _Resp:
+        def __init__(self, body): self._b = body
+        def read(self): return self._b
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+    body = json.dumps({"error": {"code": 503, "message": "User couldn't access this resource",
+                                 "details": []}}).encode()
+    monkeypatch.setattr(gc.urllib.request, "urlopen", lambda req, timeout=0: _Resp(body))
+    with pytest.raises(gc.GflAirFetchError) as ei:
+        gc._query("https://x/FeatureServer", 4, {"where": "1=1"})
+    assert ei.value.arcgis_code == 503
+    assert gc.is_transient_arcgis_error(ei.value)
+    assert not gc.is_transient_arcgis_error(gc.GflAirFetchError("ArcGIS error from U: bad field"))
+
+
+def test_main_fallback_message_reports_the_actual_reason(monkeypatch, capsys):
+    def fallback_run():
+        gw.gc.FIELDS_FALLBACK_USED = True
+        gw.gc.FIELDS_FALLBACK_REASON = "the source could not serve the extended field list (ArcGIS server error 503)"
+        return 0
+    monkeypatch.setattr(gw, "run", fallback_run)
+    monkeypatch.setattr(gw, "load_config", lambda: {"gfl_air": {"capture": {"enabled": True}}})
+    assert gw.main() == 1
+    out = capsys.readouterr().out
+    assert "ArcGIS server error 503" in out and "schema changed" not in out
+    # main() resets the reason too, so a stale one can never leak into the next run.
+    monkeypatch.setattr(gw, "run", lambda: 0)
+    assert gw.main() == 0 and gw.gc.FIELDS_FALLBACK_REASON == ""
+
+
 def test_capture_batch_failure_is_loud(monkeypatch):
     monkeypatch.setattr(gw, "_CAPTURE_FAILED", False)
     monkeypatch.setattr(gw.ac, "is_configured", lambda *a, **k: True)
@@ -1567,6 +1680,22 @@ def test_fetch_station_coords_retries_name_only_when_date_field_errors(monkeypat
     reg = gc.fetch_station_coords({"service_url": "U"})
     assert calls == ["Name,Current_ReadDate", "Name"]
     assert reg == {"MS-1": {"lat": 42.4, "lon": -83.5, "last_read_iso": ""}}
+
+
+def test_fetch_station_coords_retries_same_query_after_transient_503(monkeypatch):
+    calls = []
+    monkeypatch.setattr(gc, "_sleep", lambda s: None)
+
+    def flaky(url, layer, params, **k):
+        calls.append(params["outFields"])
+        if len(calls) == 1:
+            raise _arcgis_err(503)
+        return {"features": [{"attributes": {"Name": "MS-1", "Current_ReadDate": 1_783_900_800_000},
+                              "geometry": {"x": -83.5, "y": 42.4}}]}
+    monkeypatch.setattr(gc, "_query", flaky)
+    reg = gc.fetch_station_coords({"service_url": "U"})
+    assert calls == ["Name,Current_ReadDate", "Name,Current_ReadDate"]   # not degraded to Name-only
+    assert reg["MS-1"]["last_read_iso"] != ""
 
 
 def test_fetch_station_coords_garbage_date_is_blank(monkeypatch):

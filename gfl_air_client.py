@@ -45,6 +45,7 @@ be diffed into a false 'zero readings' or a re-baseline.
 from __future__ import annotations
 
 import json
+import time
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -118,7 +119,51 @@ NO_DATA_TEXT = "TEST"
 class GflAirFetchError(RuntimeError):
     """A GFL/ArcGIS query could not be fetched, or the server returned an error
     payload. Treated as TRANSIENT by the watcher (skip-and-warn once a baseline
-    exists), never as 'no readings' — mirrors wds_client.WDSFetchError."""
+    exists), never as 'no readings' — mirrors wds_client.WDSFetchError.
+
+    `arcgis_code` is the `error.code` of an ArcGIS error body (None for a network /
+    HTTP / non-JSON failure). It tells a server-side failure (5xx) from a rejected
+    query (400), which the field-list fallbacks below must not confuse."""
+
+    def __init__(self, message: str, *, arcgis_code: Optional[int] = None):
+        super().__init__(message)
+        self.arcgis_code = arcgis_code
+
+
+def is_transient_arcgis_error(e: BaseException) -> bool:
+    """True for an ArcGIS error body with a 5xx code: the server could not serve the
+    query just now. Seen live 2026-10-31 and 2026-12-02 — code 503, "User couldn't
+    access this resource 'gfl/gfl_arbor_hills_public_web_data.mapserver'" — on a
+    field list the server accepted again minutes later. A renamed or dropped field
+    answers code 400 ("Unable to complete operation", verified live 2026-12-02)."""
+    code = getattr(e, "arcgis_code", None)
+    return isinstance(e, GflAirFetchError) and isinstance(code, int) and code >= 500
+
+
+# Same-query retries after a transient ArcGIS server error, before any fallback to a
+# smaller field list. Two waits of 5 s keep a run well inside its 15-minute budget.
+TRANSIENT_RETRIES = 2
+TRANSIENT_BACKOFF_S = 5.0
+_sleep = time.sleep          # module attribute so tests can stub the wait
+
+
+def _query_retrying_transient(service_url: str, layer, params: dict,
+                              first: GflAirFetchError) -> dict:
+    """Re-run the SAME query up to TRANSIENT_RETRIES times after a transient ArcGIS
+    server error. Returns the data, or raises the last error (a persisting 5xx, a
+    400, or a network failure) for the caller to classify."""
+    last = first
+    for attempt in range(1, TRANSIENT_RETRIES + 1):
+        print(f"[gfl-air]   ArcGIS server error (code {last.arcgis_code}); retrying the same "
+              f"query in {TRANSIENT_BACKOFF_S:g}s ({attempt}/{TRANSIENT_RETRIES})")
+        _sleep(TRANSIENT_BACKOFF_S)
+        try:
+            return _query(service_url, layer, params)
+        except GflAirFetchError as e:
+            last = e
+            if not is_transient_arcgis_error(e):
+                break
+    raise last
 
 
 # ---------------------------------------------------------------------------
@@ -146,29 +191,55 @@ def _query(service_url: str, layer, params: dict, *, timeout: int = 60) -> dict:
     except Exception as e:  # noqa: BLE001
         raise GflAirFetchError(f"non-JSON response from {url}: {raw[:200]!r}") from e
     if isinstance(data, dict) and data.get("error"):
-        raise GflAirFetchError(f"ArcGIS error from {url}: {data['error']}")
+        err = data["error"]
+        code = err.get("code") if isinstance(err, dict) else None
+        raise GflAirFetchError(f"ArcGIS error from {url}: {err}",
+                               arcgis_code=code if isinstance(code, int) else None)
     return data
 
 
 # Set when _query_readings had to drop to the core field list. The watcher turns it
 # into a non-zero exit: live alerting keeps working, but the durable capture is
-# thinner than intended, and that must not be silent.
+# thinner than intended, and that must not be silent. FIELDS_FALLBACK_REASON says
+# WHY (a rejected field list vs. a server error that outlasted the retries), so the
+# run log never claims a schema change that did not happen (2026-10-31, 2026-12-02).
 FIELDS_FALLBACK_USED = False
+FIELDS_FALLBACK_REASON = ""
 
 
 def _query_readings(service_url: str, layer, params: dict) -> dict:
-    """_query for the readings table, requesting every measurement field. If the
-    source rejects the extended field list (an ArcGIS error body, e.g. a renamed
-    humidity field), retry with the core fields so live alerting never stalls on a
-    field that only the durable capture needs. Network errors are not retried here."""
+    """_query for the readings table, requesting every measurement field.
+
+    An ArcGIS error on the extended field list is handled in two steps. A transient
+    server error (5xx body, see is_transient_arcgis_error) re-runs the SAME query a
+    couple of times first: the field list is fine and a fallback would only thin the
+    durable capture for nothing. Only a rejected query (400), or a server error that
+    outlasts the retries, falls back to the core fields, so live alerting never stalls
+    on a field that only the durable capture needs. Network errors are never retried
+    here (the watcher skips the run with its cursor preserved)."""
     try:
         return _query(service_url, layer, params)
     except GflAirFetchError as e:
         if "ArcGIS error" not in str(e) or params.get("outFields") != _READING_FIELDS:
             raise
-        global FIELDS_FALLBACK_USED
+        if is_transient_arcgis_error(e):
+            try:
+                return _query_retrying_transient(service_url, layer, params, e)
+            except GflAirFetchError as e2:
+                if "ArcGIS error" not in str(e2):
+                    raise              # network failure on the retry: a transient fetch error
+                e = e2
+        global FIELDS_FALLBACK_USED, FIELDS_FALLBACK_REASON
         FIELDS_FALLBACK_USED = True
-        print(f"[gfl-air]   extended field list rejected ({e}); retrying with core fields")
+        if is_transient_arcgis_error(e):
+            FIELDS_FALLBACK_REASON = ("the source could not serve the extended field list "
+                                      f"(ArcGIS server error {e.arcgis_code} persisted "
+                                      f"through {TRANSIENT_RETRIES} retries)")
+        else:
+            FIELDS_FALLBACK_REASON = ("the source rejected the extended field list "
+                                      f"(ArcGIS error code {e.arcgis_code}; a renamed or "
+                                      "dropped field?)")
+        print(f"[gfl-air]   {FIELDS_FALLBACK_REASON}: {e}; retrying with core fields")
         return _query(service_url, layer, {**params, "outFields": _CORE_READING_FIELDS})
 
 
@@ -374,13 +445,23 @@ def fetch_station_coords(cfg_gfl: dict, *, station_prefix: str = DEFAULT_STATION
     except GflAirFetchError as e:
         if "ArcGIS error" not in str(e):
             raise                      # network/HTTP/non-JSON: not a field problem
-        # Current_ReadDate is a nicety on top of coordinates: if the source renames or
-        # drops it, ArcGIS errors the whole query — retry Name-only so coordinates and
-        # the station list survive (every last_read_iso is then ''). Logged, so a
-        # permanent field change is visible in the run log rather than silent.
-        print(f"[gfl-air]   station layer query with Current_ReadDate failed ({e}); "
-              "retrying Name-only")
-        data = _query(cfg_gfl.get("service_url", ""), layer, {**params, "outFields": "Name"})
+        data = None
+        if is_transient_arcgis_error(e):
+            # A server hiccup, not a field problem: the same query first (2026-12-02).
+            try:
+                data = _query_retrying_transient(cfg_gfl.get("service_url", ""), layer, params, e)
+            except GflAirFetchError as e2:
+                if "ArcGIS error" not in str(e2):
+                    raise
+                e = e2
+        if data is None:
+            # Current_ReadDate is a nicety on top of coordinates: if the source renames or
+            # drops it, ArcGIS errors the whole query — retry Name-only so coordinates and
+            # the station list survive (every last_read_iso is then ''). Logged, so a
+            # permanent field change is visible in the run log rather than silent.
+            print(f"[gfl-air]   station layer query with Current_ReadDate failed ({e}); "
+                  "retrying Name-only")
+            data = _query(cfg_gfl.get("service_url", ""), layer, {**params, "outFields": "Name"})
     out: dict[str, dict] = {}
     for f in (data.get("features") or []):
         attrs = f.get("attributes") or {}
