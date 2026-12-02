@@ -477,6 +477,7 @@ def test_over_cap_rebaselines_without_blasting(monkeypatch):
 
 
 def test_sentinel_reading_surfaced_not_measured(monkeypatch):
+    monkeypatch.setenv("MONITOR_OWNER_EMAILS", "owner@example.org")   # anomaly-only -> owner (12/2)
     fake, sent = _wire(monkeypatch)
     base = [_reading(100 + i, s, 0.0, 5.0) for i, s in enumerate(STATIONS)]
     monkeypatch.setattr(gw.gc, "fetch_baseline", lambda c, station_prefix="MS-": list(base))
@@ -1792,7 +1793,8 @@ def test_run_email_carries_the_required_wording_in_both_parts():
                        "strictly above the benchmark", "15-minute rolling averages", "gives hourly values only",
                        "¶6.3 Perimeter Action Level Log", "says nothing about compliance or correction",
                        "Consent Judgment, definition T", "Consent Judgment, definition U",
-                       "once a day", "Detection limits", "Methane has no EGLE health screening level"):
+                       "once a day", "Detection limits",
+                       "Methane has no health screening level from EGLE, US EPA (IRIS), ATSDR or California (OEHHA/CARB)."):
             assert phrase in part.replace("&#x27;", "'"), phrase
     assert gr.FOOTER_SLOT in html                     # per-recipient unsubscribe footer goes here
     low = (text + html).lower()
@@ -1918,7 +1920,7 @@ def test_run_email_seven_day_batch_buckets_and_stays_under_budget():
         opened=res.opened, closed=res.closed, state_after=res.state, readings=readings, monitor_rows=rows,
         watch_thresholds=WT, sentinels=SENT, retrieved_iso="2026-10-13T13:00:00Z", coords=_registry(),
         roster=STATIONS, link="L")
-    assert "168-hour run" in text
+    assert "covered 168 hourly readings" in text and "(167 hours)" in text
     assert "one cell per 5 hours" in html                          # 168 h -> 34 columns
     assert len(html.encode()) < gr.HTML_BUDGET_BYTES
 
@@ -2114,3 +2116,206 @@ def test_run_summary_says_max_and_err_never_sets_it():
     _, text, html = _email([_opened("MS-3", "ch4", 45.0, BATCH_MS)], rows, latest)
     assert "Max: H2S below detection limit, 45 ppm methane." in text and "Highest" not in text + html
     assert "900" not in text.split("EPISODES")[0]
+
+
+# --- Wind cell in the latest-reading table (2026-12-02) ----------------------------
+# The 12/2 screening email printed "51 1.1 mph": a transient 503 on the extended field
+# list made the client fall back to core fields (no Direction_Text), and the cell then
+# showed bare degrees with no label. The cell now always says direction (from, degrees +
+# compass word) and speed (mph), whether or not Direction_Text came back.
+
+@pytest.mark.parametrize("deg,word", [
+    (0, "N"), (22, "N"), (23, "NE"), (51, "NE"), (103, "E"), (155, "SE"), (158, "S"),
+    (181, "S"), (203, "SW"), (212, "SW"), (258, "W"), (293, "NW"), (338, "N"), (359, "N"),
+])
+def test_compass8_matches_source_bins(deg, word):
+    # Bins checked against the feed's own Direction_Text on 12/1-12/2/2026 readings
+    # (e.g. 155 -> SE, 158 -> S, 198 -> S, 203 -> SW, 258 -> W, 293 -> NW).
+    assert gr.compass8(deg) == word
+
+
+def test_compass8_missing():
+    assert gr.compass8(None) == "" and gr.compass8("x") == ""
+
+
+def test_wind_text_uses_source_label_when_present():
+    assert gr.wind_text({"dir": 51, "dir_text": "NE", "wind": 1.1}) == "1.1 mph, from 51° NE"
+
+
+def test_wind_text_derives_label_on_core_field_fallback():
+    # No Direction_Text (the 12/2 fallback): still labeled, never a bare number.
+    assert gr.wind_text({"dir": 186, "dir_text": "", "wind": 0}) == "0 mph, from 186° S"
+
+
+def test_wind_text_missing_pieces():
+    assert gr.wind_text({"dir": None, "dir_text": "", "wind": 1.1}) == "1.1 mph, direction n/a"
+    assert gr.wind_text({"dir": 51, "dir_text": "", "wind": None}) == "speed n/a, from 51° NE"
+
+
+def test_benchmarks_drop_the_lel_percentage():
+    # Trisha 2026-12-02: the "about 0.08% of methane's lower explosive limit" line is out
+    # of the email copy.
+    assert not any("explosive" in x.lower() or "0.08%" in x for x in gr.BENCH_ITEMS)
+
+
+def test_health_intro_wording():
+    # Trisha 2026-12-02: "...is not, by itself, an exceedance of a health benchmark."
+    assert gr.HEALTH_INTRO.endswith("is not, by itself, an exceedance of a health benchmark.")
+
+
+# --- Run span + Episodes line (Trisha 2026-12-02) ----------------------------------
+# The 12/2 email said "33-hour run" (33 readings = 32 hours) and "Period Dec 1, 5:00 AM
+# ET to Dec 2, 6:00 AM ET (10:00 UTC to 11:00 UTC)" for five 1-hour episodes.
+
+def test_run_span_counts_readings_and_elapsed_hours():
+    h = [f"2026-12-01T{x:02d}:00:00Z" for x in range(3, 24)] + \
+        [f"2026-12-02T{x:02d}:00:00Z" for x in range(0, 12)]
+    assert len(h) == 33
+    assert gr._run_span_text(h) == ("This run covered 33 hourly readings, Nov 30, 2026, 10:00 PM ET "
+                                    "to Dec 2, 2026, 6:00 AM ET (32 hours).")
+    assert gr._run_span_text(h[:1]) == "This run covered 1 hourly reading, Nov 30, 2026, 10:00 PM ET."
+
+
+def test_utc_span_adds_dates_across_midnight():
+    assert gr.utc_span("2026-12-01T10:00:00Z", "2026-12-01T14:00:00Z") == "10:00 to 14:00 UTC"
+    assert gr.utc_span("2026-12-01T10:00:00Z", "2026-12-02T11:00:00Z") == "Dec 1 10:00 to Dec 2 11:00 UTC"
+
+
+def _ep(st, opened, cleared):
+    return {"station": st, "opened_at": opened,
+            "closed": ({"cleared_at": cleared} if cleared else None)}
+
+
+def _episodes_line(eps, hours):
+    m = {"episodes": eps, "hours": hours, "monitor_rows": [], "n_opened": len(eps),
+         "n_closed": sum(1 for x in eps if x["closed"]), "n_still": sum(1 for x in eps if not x["closed"]),
+         "gases": ["ch4"], "legacy": False, "missing": [], "unexpected": [], "n_expected": 6, "n_rows": 6,
+         "reporting": 6, "registry_available": True, "stuck": {}, "retrieved": "2026-12-02T11:22:00Z"}
+    return dict(gr.event_pairs(m))
+
+
+def test_episodes_line_spans_first_open_to_last_clear():
+    eps = [_ep("MS-2", "2026-12-01T10:00:00Z", "2026-12-01T11:00:00Z"),
+           _ep("MS-5", "2026-12-01T13:00:00Z", "2026-12-01T14:00:00Z")]
+    pairs = _episodes_line(eps, ["2026-11-30T03:00:00Z", "2026-12-02T11:00:00Z"])
+    assert "Period" not in pairs
+    assert pairs["Episodes"] == "Dec 1, 2026, 5:00 AM to 9:00 AM ET (10:00 to 14:00 UTC)"
+
+
+def test_episodes_line_still_above_runs_to_end_of_batch():
+    eps = [_ep("MS-4", "2026-12-01T10:00:00Z", None)]
+    pairs = _episodes_line(eps, ["2026-11-30T03:00:00Z", "2026-12-02T11:00:00Z"])
+    assert pairs["Episodes"] == ("Dec 1, 2026, 5:00 AM to Dec 2, 6:00 AM ET "
+                                 "(Dec 1 10:00 to Dec 2 11:00 UTC); still above at the end of the run")
+
+
+# --- Silent sensor channel + small "How to read" type (Trisha 2026-12-02) -----------
+
+def _silent_model():
+    def row(h2s_text, ch4):
+        return {"H2S": None, "H2S_Text": h2s_text, "CH4": ch4, "CH4_Text": str(ch4)}
+    series = {
+        "MS-1": {"t1": row("NaN", 14.0), "t2": row("NaN", 7.0)},
+        "MS-2": {"t1": {"H2S": 0.0, "H2S_Text": "BDL", "CH4": 4.0, "CH4_Text": "4"}},
+        "MS-6": {"t1": row("NaN", 5.0)},
+    }
+    return {"series": series, "stations": ["MS-1", "MS-2", "MS-6"], "sentinels": SENT}
+
+
+def test_silent_channels_finds_empty_h2s_with_live_methane():
+    assert gr.silent_channels(_silent_model()) == {"h2s": ["MS-1", "MS-6"]}
+
+
+def test_data_quality_never_says_no_stuck_sensor_when_a_channel_is_silent():
+    m = _silent_model()
+    m.update({"episodes": [], "hours": [], "monitor_rows": [], "n_opened": 0, "n_closed": 0, "n_still": 0,
+              "gases": ["h2s", "ch4"], "legacy": False, "missing": [], "unexpected": [], "n_expected": 6,
+              "n_rows": 6, "reporting": 6, "registry_available": True, "stuck": [],
+              "retrieved": "2026-12-02T11:22:00Z"})
+    dq = dict(gr.event_pairs(m))["Data quality"]
+    assert "No stuck sensor noted" not in dq and "No stuck or silent sensor" not in dq
+    assert "H2S sensor silent: no H2S value from MS-1 or MS-6 in any hour of this run" in dq
+    assert "Treat that H2S as missing, not as clean air." in dq
+
+
+def test_small_type_is_8pt_minimum_and_proportional():
+    assert gr._fs(12, True) == "8pt" and gr._fs(18, True) == "12pt" and gr._fs(14, True) == "9.3pt"
+    assert gr._fs(14) == "14px"
+
+
+def test_detection_limit_wording():
+    assert any("The H2S detectable limit is above some of the health benchmarks" in x for x in gr.RECORD_ITEMS)
+
+
+def test_data_quality_marker_wording():
+    # Trisha 2026-12-02: reworded to avoid the "no-data ... never" double negative.
+    src = open(gr.__file__).read()
+    assert "Test markers and no-data status (999, 99999, TEST) are never flagged." in src
+
+
+def test_how_to_read_section_order():
+    # Trisha 2026-12-02: Event details come after the H2S health block (odor standard +
+    # methane line) and before "What this alert is, and is not", in both parts.
+    rows = gw._monitor_rows({}, WT, SENT, registry=_registry())
+    _, text, html = _email([_opened("MS-3", "h2s", 45.0, BATCH_MS)], rows, {})
+    for part, keys in ((text, ("H2S odor standard", "Event details", "What this alert is, and is not",
+                               "Where each level is measured")),
+                       (html, ("H2S odor standard", "Event details", "What this alert is, and is not",
+                               "Where each level is measured"))):
+        idx = [part.index(k) for k in keys]
+        assert idx == sorted(idx), keys
+
+
+# --- Anomaly-only alerts go to Trisha only (Trisha 2026-12-02) ----------------------
+
+def _wire_capture(monkeypatch):
+    fake, _ = _wire(monkeypatch)
+    calls = []
+    monkeypatch.setattr(gw.ea, "send_email",
+                        lambda subj, body, c, recipients=None, **kw: calls.append((subj, recipients)))
+    base = [_reading(100 + i, s, 0.0, 5.0) for i, s in enumerate(STATIONS)]
+    monkeypatch.setattr(gw.gc, "fetch_baseline", lambda c, station_prefix="MS-": list(base))
+    monkeypatch.setattr(gw.gc, "fetch_readings", lambda c, since, limit=None: [])
+    gw.run()
+    return calls
+
+
+def test_anomaly_only_email_goes_to_owner_addresses(monkeypatch):
+    monkeypatch.setenv("MONITOR_OWNER_EMAILS", "owner1@example.org,owner2@example.org")
+    monkeypatch.setenv("ALERT_RECIPIENTS_EXTRA", "someone.else@example.org")
+    calls = _wire_capture(monkeypatch)
+    new = [_reading(106, "MS-1", 999.0, 5.0, DAY1)]           # H2S sentinel only
+    monkeypatch.setattr(gw.gc, "fetch_readings",
+                        lambda c, since, limit=None: [r for r in new if r["OBJECTID"] > since])
+    assert gw.run() == 0
+    anom = [c for c in calls if "anomaly" in c[0].lower()]
+    assert len(anom) == 1
+    assert anom[0][1] and "someone.else@example.org" not in anom[0][1]
+    assert {"owner1@example.org", "owner2@example.org"} <= set(anom[0][1])
+
+
+def test_anomaly_only_falls_back_to_committed_list_not_extra(monkeypatch):
+    monkeypatch.delenv("MONITOR_OWNER_EMAILS", raising=False)
+    monkeypatch.setenv("ALERT_RECIPIENTS_EXTRA", "someone.else@example.org")
+    cfg = copy.deepcopy(CFG); cfg["alert_recipients"] = ["catchall@example.org"]
+    monkeypatch.setattr(gw, "load_config", lambda: copy.deepcopy(cfg))
+    calls = _wire_capture(monkeypatch)
+    monkeypatch.setattr(gw, "load_config", lambda: copy.deepcopy(cfg))
+    new = [_reading(106, "MS-1", 999.0, 5.0, DAY1)]
+    monkeypatch.setattr(gw.gc, "fetch_readings",
+                        lambda c, since, limit=None: [r for r in new if r["OBJECTID"] > since])
+    assert gw.run() == 0
+    anom = [c for c in calls if "anomaly" in c[0].lower()]
+    assert len(anom) == 1 and anom[0][1] == ["catchall@example.org"]
+
+
+def test_anomaly_only_with_no_owner_address_is_not_sent_to_the_full_list(monkeypatch):
+    # An empty recipients list would make send_email use the WHOLE list; it must skip instead.
+    monkeypatch.delenv("MONITOR_OWNER_EMAILS", raising=False)
+    monkeypatch.setenv("ALERT_RECIPIENTS_EXTRA", "someone.else@example.org")
+    calls = _wire_capture(monkeypatch)
+    new = [_reading(106, "MS-1", 999.0, 5.0, DAY1)]
+    monkeypatch.setattr(gw.gc, "fetch_readings",
+                        lambda c, since, limit=None: [r for r in new if r["OBJECTID"] > since])
+    assert gw.run() == 0
+    assert not [c for c in calls if "anomaly" in c[0].lower()]
