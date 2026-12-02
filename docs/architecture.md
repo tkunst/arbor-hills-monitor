@@ -777,6 +777,18 @@ behavior, update its entry here in the same PR.
   hours/day (`LOUD_HOURS_UTC`), which exit 1 so a persistent failure still
   surfaces a few times a day. Gated on `gfl_air.hourly_capture.enabled`
   (added + activated together, 2026-10-06, Trisha).
+  **Schedule starvation (2026-12-02):** GitHub has delivered this repo's `schedule`
+  events hours late and dropped most of them since late August 2026 (platform-wide,
+  github.com/orgs/community/discussions/207346; measured here: this job ran 3-5
+  times a day in October and 1-3 in late November, the daily `gfl-air` fired 4-10 h
+  late every day). The workflow therefore also runs on `workflow_run: completed` of
+  every other scheduled workflow in the repo (~30 prompt triggers a day at scattered
+  times; `tests/test_workflow_triggers.py` keeps the list equal to the set of
+  scheduled workflows, chain depth 2). Bursts collapse under the concurrency group
+  (one running + one pending; the rest show as cancelled). The reliable fix is an
+  external scheduler calling `workflow_dispatch` — runbook in
+  `docs/external-scheduler.md` (Cloudflare Worker cron; needs a fine-grained PAT,
+  Trisha's step).
 - `gfl_feed_snapshot.py` — **ADR 063**: a monthly FULL snapshot of GFL's public
   perimeter-air feed (every row of every layer, ~226k hourly H2S/CH4 readings,
   verbatim) with change detection against the previous snapshot — the backstop
