@@ -2250,3 +2250,16 @@ def test_data_quality_marker_wording():
     # Trisha 2026-12-02: reworded to avoid the "no-data ... never" double negative.
     src = open(gr.__file__).read()
     assert "Test markers and no-data status (999, 99999, TEST) are never flagged." in src
+
+
+def test_how_to_read_section_order():
+    # Trisha 2026-12-02: Event details come after the H2S health block (odor standard +
+    # methane line) and before "What this alert is, and is not", in both parts.
+    rows = gw._monitor_rows({}, WT, SENT, registry=_registry())
+    _, text, html = _email([_opened("MS-3", "h2s", 45.0, BATCH_MS)], rows, {})
+    for part, keys in ((text, ("H2S odor standard", "Event details", "What this alert is, and is not",
+                               "Where each level is measured")),
+                       (html, ("H2S odor standard", "Event details", "What this alert is, and is not",
+                               "Where each level is measured"))):
+        idx = [part.index(k) for k in keys]
+        assert idx == sorted(idx), keys

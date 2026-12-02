@@ -674,8 +674,9 @@ def render_text(m: dict) -> str:
     L += ["", f"Live dashboard: {m['link']}", "", "HOW TO READ THIS ALERT", "", "Benchmarks", BENCH_INTRO]
     L += [f"  - {x}" for x in BENCH_ITEMS] + [BENCH_FLAG, "", "H2S health benchmarks", HEALTH_INTRO]
     L += [f"  - {x}" for x in HEALTH_ITEMS] + [f"H2S odor standard: {ODOR_LINE}", NO_METHANE_HEALTH, ""]
-    L += ["What this alert is, and is not", IS_NOT_LEAD] + [f"  - {x}" for x in IS_NOT_ITEMS] + ["", "Event details"]
-    L += [f"  {k}: {v}" for k, v in event_pairs(m)] + ["", "Where each level is measured"]
+    # Event details sit between the H2S health block and "What this alert is" (Trisha 2026-12-02).
+    L += ["Event details"] + [f"  {k}: {v}" for k, v in event_pairs(m)] + [""]
+    L += ["What this alert is, and is not", IS_NOT_LEAD] + [f"  - {x}" for x in IS_NOT_ITEMS] + ["", "Where each level is measured"]
     L += [f"  - {x}" for x in WHERE_ITEMS] + [REGIMES, "", "Record and timing"]
     L += [f"  - {x}" for x in RECORD_ITEMS]
     foot = suspect_footnote(m)
@@ -857,7 +858,6 @@ def render_html(m: dict) -> str:
     rows += _p(f"<b>H2S odor standard:</b> {e(ODOR_LINE)}", small=True) + _p(e(NO_METHANE_HEALTH), small=True)
     lead = e(IS_NOT_LEAD).replace("NOT a formal determination", "<b>NOT a formal determination</b>") \
         .replace("does NOT establish", "does <b>NOT</b> establish")
-    rows += _h3("What this alert is, and is not", small=True) + _p(lead, small=True) + _ul(IS_NOT_ITEMS, small=True)
     trs = ""
     for k, v in event_pairs(m):
         val = e(v)
@@ -868,6 +868,7 @@ def render_html(m: dict) -> str:
                 f'padding:4px 12px 4px 0;white-space:nowrap;">{e(k)}</td><td valign="top" style="font-family:{SERIF};'
                 f'font-size:{_fs(14, True)};line-height:{_fs(21, True)};color:{MON_FG};padding:4px 0;">{val}</td></tr>')
     rows += _h3("Event details", small=True) + _row(f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">{trs}</table>', "10px 28px 0 28px")
+    rows += _h3("What this alert is, and is not", small=True) + _p(lead, small=True) + _ul(IS_NOT_ITEMS, small=True)
     rows += _h3("Where each level is measured", small=True) + _ul(WHERE_ITEMS, small=True) + _p(e(REGIMES), small=True)
     rows += _h3("Record and timing", small=True) + _ul(RECORD_ITEMS, small=True)
     foot = suspect_footnote(m)
