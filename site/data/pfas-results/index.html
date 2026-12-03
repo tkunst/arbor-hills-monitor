@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dataset: Arbor Hills PFAS test results (2016 to 2026)</title>
+<meta name="description" content="Every PFAS test result found in the public records for the Arbor Hills Landfill site, November 2016 to June 2026: 29,424 values from 101 documents (lab reports, consultant reports, discharge monitoring reports, YCUA records and EGLE open data), as printed, with a document index and a reproducible build. Free to download.">
+<link rel="stylesheet" href="../../style.css">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="canonical" href="https://arborhillsmonitor.org/data/pfas-results/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://arborhillsmonitor.org/data/pfas-results/">
+<meta property="og:site_name" content="Arbor Hills Monitor">
+<meta property="og:title" content="Dataset: Arbor Hills PFAS test results (2016 to 2026)">
+<meta property="og:description" content="Every PFAS test result found in the public records for the Arbor Hills Landfill site, November 2016 to June 2026: 29,424 values from 101 documents (lab reports, consultant reports, discharge monitoring reports, YCUA records and EGLE open data), as printed, with a document index and a reproducible build. Free to download.">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Dataset: Arbor Hills PFAS test results (2016 to 2026)">
+<meta name="twitter:description" content="29,424 PFAS test results from 101 public records for the Arbor Hills Landfill site, 2016 to 2026, with a document index and build script.">
+<style>
+  .backlink { font-size: 0.85rem; margin-bottom: 1.5rem; }
+  .lede { font-size: 1.05rem; }
+  .meta-grid { width: 100%; border-collapse: collapse; margin: 1.25rem 0 1.75rem; font-size: 0.92rem; }
+  .meta-grid th, .meta-grid td { text-align: left; padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+  .meta-grid th { width: 34%; font-weight: 600; color: var(--muted); }
+  .get { display: inline-block; margin: 0.5rem 0 0; padding: 0.6rem 1rem; border: 1px solid var(--border); border-radius: 6px; text-decoration: none; font-weight: 600; }
+  a { color: #1a63c9; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<p class="backlink"><a href="../">&larr; Datasets</a> &middot; <a href="../../">Arbor Hills Monitor</a></p>
+
+<header class="site-header">
+<h1>PFAS test results (2016 to 2026)</h1>
+<p class="tagline">Every PFAS test result found in the public records for the Arbor Hills Landfill site: surface water, stormwater, wastewater, soil, sediment, groundwater, leachate, NPDES outfall effluent, discharges to the YCUA sewer, and the Salem Elementary School well.</p>
+</header>
+
+<p class="lede">Each row is one PFAS measurement as printed in one document: the sample date, location, sample id, laboratory, method, compound, result, units, qualifier and reporting limit, with the source file and page. The samples run from November 22, 2016 to June 29, 2026 and cover 315 compound names as printed. Values are not converted, summed or averaged. When the same value is printed in more than one document, each printing is its own row, and a column marks lab reports versus summary tables so distinct measurements can be counted. The README in the download explains each column, the counts, and what the table can and cannot show.</p>
+
+<table class="meta-grid">
+<tr><th>Subject</th><td>Arbor Hills Landfill site, Northville and Salem Townships, Washtenaw County, Michigan (EGLE site N2688), including the Remediation Area (NPDES MI0045713), stormwater ponds and ditches, the leachate system, monitoring wells and the Salem Elementary School well</td></tr>
+<tr><th>What it covers</th><td>29,424 rows from 101 documents, November 2016 to June 2026 (24,827 rows from lab reports and electronic lab data)</td></tr>
+<tr><th>Source</th><td>EGLE nSITE and MiEnviro filings, consultant and laboratory reports, discharge monitoring reports, YCUA records and EGLE open data. Every document is listed by file name in the download; EGLE documents carry their nSITE or MiEnviro document id. Many are also indexed in the <a href="../../public-records/">public records</a></td></tr>
+<tr><th>Format</th><td>CSV, with a document index and a build script that reproduces the table byte for byte. Also in the download: a sample table (PFOS and PFOA, one row per sample per filing, with sample type, tester, lab and location) and a map of the sampling locations (PDF)</td></tr>
+<tr><th>License / cost</th><td>Free to download under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> (credit &ldquo;Arbor Hills Monitor&rdquo; and link this page); underlying data is public regulatory record</td></tr>
+</table>
+
+<p><a class="get" href="https://github.com/tkunst/arbor-hills-monitor/releases/tag/pfas-results-2026-12-01">Download the dataset &rarr;</a></p>
+
+<div class="data-links">
+<h2>Related</h2>
+<ul>
+<li><a href="../wellfield/">Wellfield gas &amp; temperature dataset</a></li>
+<li><a href="../">All datasets</a> &middot; <a href="../../faq/">Frequently asked questions</a></li>
+</ul>
+</div>
+
+<footer class="site-footer">
+<p class="legal-nav"><a href="/terms-of-use/">Terms</a> &middot; <a href="/privacy-policy/">Privacy</a> &middot; <a href="/disclaimer/">Disclaimer</a> &middot; <a href="/corrections/">Corrections</a> &middot; <a href="/ip-fair-use/">IP &amp; Fair Use</a></p>
+<p class="footer-disclaimer">Arbor Hills Monitor presents public regulatory records and monitoring data as an informational resource. This site does not constitute legal, medical, environmental, or professional advice. Verify all information against the cited primary sources -- including EGLE&rsquo;s own portals -- before relying on it.</p>
+<p>Arbor Hills Monitor, an independent project of Landfill Records Project LLC. Source data comes from public records of Michigan EGLE and other government entities, and from other publicly available documents, presented without alteration.</p>
+</footer>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Dataset",
+  "name": "Arbor Hills Landfill site PFAS test results (2016 to 2026)",
+  "description": "Every PFAS test result found in the public records for the Arbor Hills Landfill site, November 2016 to June 2026: 29,424 values from 101 documents (lab reports, consultant reports, discharge monitoring reports, YCUA records and EGLE open data), as printed, with a document index and a reproducible build.",
+  "url": "https://arborhillsmonitor.org/data/pfas-results/",
+  "keywords": ["Arbor Hills Landfill","PFAS","PFOA","PFOS","surface water","stormwater","groundwater","EGLE","Salem Township","Northville Township","Washtenaw County","Michigan"],
+  "creator": {"@type": "Organization", "name": "Arbor Hills Monitor", "url": "https://arborhillsmonitor.org/"},
+  "publisher": {"@type": "Organization", "name": "Landfill Records Project LLC"},
+  "isAccessibleForFree": true,
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "temporalCoverage": "2016-11-22/2026-06-29",
+  "spatialCoverage": {"@type": "Place", "name": "Arbor Hills Landfill, Salem Township, Washtenaw County, Michigan", "geo": {"@type": "GeoCoordinates", "latitude": 42.4012, "longitude": -83.5572}},
+  "distribution": [{"@type": "DataDownload", "encodingFormat": "text/csv", "contentUrl": "https://github.com/tkunst/arbor-hills-monitor/releases/tag/pfas-results-2026-12-01"}]
+}
+</script>
+
+</body>
+</html>

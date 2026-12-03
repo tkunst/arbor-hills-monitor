@@ -366,10 +366,13 @@ def main() -> int:
     global _CAPTURE_FAILED
     _CAPTURE_FAILED = False
     gc.FIELDS_FALLBACK_USED = False
+    gc.FIELDS_FALLBACK_REASON = ""
     rc = run()
     if gc.FIELDS_FALLBACK_USED:
-        print("[gfl-air] the source rejected the extended field list (its schema changed); "
-              "readings were fetched with the core fields only this run.")
+        # The reason comes from the client (a rejected field list vs. a server error
+        # that outlasted the retries) — never assert a schema change here (2026-12-02).
+        why = gc.FIELDS_FALLBACK_REASON or "the extended field list could not be fetched"
+        print(f"[gfl-air] {why}; readings were fetched with the core fields only this run.")
         try:
             capture_on = bool(((load_config().get("gfl_air") or {}).get("capture") or {}).get("enabled"))
         except Exception:  # noqa: BLE001 — unreadable config: stay loud
@@ -560,6 +563,7 @@ def run() -> int:
             lines.extend(avg_lines)
             has_exceedance = has_exceedance or avg_exc
 
+    recipients, owner_only = None, False
     if lines:
         if has_exceedance:
             tag = "URGENT"
@@ -568,6 +572,19 @@ def run() -> int:
         else:
             tag = "GFL air anomaly"
         subject = f"[{tag}] Arbor Hills GFL perimeter air: {len(lines)} flagged reading(s)"
+        # Anomaly-only emails (sentinel / no-data / test markers, no exceedance, no watch)
+        # go to Trisha's own addresses only (Trisha 2026-12-02); urgent exceedances keep
+        # the full list. Owner set = config unsubscribe.owner_addresses + the
+        # MONITOR_OWNER_EMAILS secret; if both are empty, fall back to the committed
+        # `alert_recipients` (Trisha's catch-all), never to ALERT_RECIPIENTS_EXTRA.
+        owner_only = not has_exceedance and not has_watch
+        if owner_only:
+            recipients = sorted(ea.load_owner_emails(cfg)) or list(cfg.get("alert_recipients") or [])
+    if lines and owner_only and not recipients:
+        # An EMPTY list would make send_email fall back to the whole list, so skip.
+        print("[gfl-air]   anomaly-only alert NOT sent: no owner address configured "
+              "(unsubscribe.owner_addresses / MONITOR_OWNER_EMAILS / alert_recipients)")
+    elif lines:
         try:
             # Plain text (format_alert_body) + the layout-C HTML part (ADR 075).
             html_body = render_urgent_html(
@@ -580,7 +597,7 @@ def run() -> int:
                                             thresholds, watch_thresholds,
                                             h2s_averaged=h2s_averaged,
                                             h2s_window_hours=h2s_avg_window_hours), cfg,
-                          html=html_body)
+                          recipients=recipients, html=html_body)
             print(f"[gfl-air]   emailed: {subject}")
         except Exception as e:  # noqa: BLE001 — alert best-effort; readings recorded
             print(f"[gfl-air]   readings recorded but alert email FAILED: {e}")

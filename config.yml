@@ -128,6 +128,24 @@ large_doc_max_keyword_pages: 10
 # The 9 below are carried over from the retired schedule-title-overrides.md
 # handoff's hand-verified rename map (8 "Schedule -" N2688 docs + 1 "nForm
 # Document"); this block absorbs and supersedes that handoff.
+# Public Comment Periods page (site/public-comment/): renewal applications EGLE has
+# received that are NOT yet on public notice (the live notice feed shows nothing for
+# them until EGLE notices a draft). Hand-curated from MiEnviro's Arbor Hills
+# Remediation Area submissions list (Submissions Watch, both "In Process" as of
+# 2026-11-30). Remove a row once its notice appears in the Open table. Trisha 2026-11-30.
+public_comment:
+  pending_reissuances:
+    - facility: "Arbor Hills Remediation Area"
+      permit: "NPDES individual permit MI0045713 (treated groundwater discharge, Outfall 001)"
+      application: "HQF-GJG4-ZFTB4 (reissuance application)"
+      filed: "2026-03-09"
+      status: "In Process"
+    - facility: "Arbor Hills Remediation Area"
+      permit: "Industrial stormwater Certificate of Coverage MIS210766 (under general permit MIS210000)"
+      application: "HQR-92CD-VZT39 (Notice of Intent, reissuance)"
+      filed: "2026-09-02"
+      status: "In Process"
+
 document_titles:
   generic_exact:
     - "nForm Document"
@@ -138,6 +156,7 @@ document_titles:
   generic_prefixes:
     - "Schedule - "
   overrides:
+    "-7049255458178329832": "EGLE AQD draft Renewable Operating Permit ROP0000224 v3.0 (public comment Nov. 30 to Dec. 30, 2026)"
     "5234117446316116012": "EGLE letter: 120-day perimeter-monitor extension approval (Cells 6A/6B)"
     "5149154739899361698": "EGLE cover email: perimeter-monitor extension approval (Cells 6A/6B)"
     "5130343428992210792": "EGLE letter: 120-day extension approval, perimeter monitor (Cell 5C)"
@@ -155,6 +174,9 @@ document_titles:
     # Wetland 1 JPA Red File transmittal (EGLE WRD, dated 2026-08-26). The 8/24 copy was IRM-locked; EGLE re-posted a readable copy (archived 2026-11-20). Trisha 2026-11-23.
     "6504634457641138286": "EGLE Red File transmittal to EPA, USFWS and USACE: Wetland 1 permit application HQK-4R25-67T36"
     "1320691490590903667": "EGLE Red File transmittal, Wetland 1 permit application HQK-4R25-67T36 (rights-locked copy; a readable copy was posted 2026-11)"
+    # EGLE WRD letter dated January 8, 2026 (file "2026-01-08 Sample Results Request.docx"; page 1 misprints "January 8, 2025").
+    # nSITE files it under source type "Violation Notice" (VN-011821) with record date 11/19/2025, which became its title and date. Trisha 2026-11-30.
+    "-7513312481071203913": "EGLE letter: request for PFAS stormwater sample results not yet submitted, NPDES COC MIS210766 (due Feb 6, 2026)"
     # 429 reviewed display names for documents whose nSITE title is a bare placeholder (Site / Submission PDF /
     # nForm Document), added 2026-10-23 (Trisha-reviewed; built by Lotext analysis/generic-titles-rewrite-2026-10-23).
     # Shape: "Email correspondence (<org> to <org>): <subject>" or "Submitted by <facility>: <document type>"; no personal names.
@@ -1030,12 +1052,16 @@ gfl_air:
   # than a year while neighboring stations vary. start inclusive, end exclusive, in
   # America/Detroit local time ('YYYY-MM-DD' or 'YYYY-MM-DDTHH:MM'). Update this list
   # whenever the data-quality note changes. (A value the feed labels ERR is always suspect.)
+  # Exception (Trisha 2026-12-02): MS-5 flagged after ~9 days of exact 0.0, sooner than the >1-year rule.
   suspect_sensors:
     - {station: MS-1, gas: h2s, start: "2025-05-28", end: "2026-05-29", note: "constant 3.0 or 3.1 ppb from May 28, 2025 to May 28, 2026"}
     - {station: MS-2, gas: h2s, start: "2025-06-30", end: "2026-09-25", note: "constant 0.0 ppb from June 30, 2025 to September 24, 2026"}
     - {station: MS-3, gas: h2s, start: "2025-07-15", end: "2025-10-17", note: "constant 5.4 ppb from July 15 to October 16, 2025"}
     - {station: MS-5, gas: h2s, start: "2025-05-28", end: "2026-09-16", note: "constant 0.0 ppb from May 28, 2025 to September 16, 2026"}
     - {station: MS-6, gas: h2s, start: "2025-05-28", end: "2026-09-29T11:00", note: "constant 3.0 to 3.2 ppb from May 28, 2025 to 10 a.m. September 29, 2026"}
+    # Ongoing (Trisha 2026-12-02): end far in the future until MS-5 reports a non-zero H2S again;
+    # then set end to that hour.
+    - {station: MS-5, gas: h2s, start: "2026-11-23T21:00", end: "9999-12-31", note: "constant 0.0 ppb since 9 p.m. November 23, 2026 while its methane varies (ongoing)"}
   # Anti-stampede: if one poll yields more new readings than this (e.g. the source
   # reinserts the whole table, bumping every OBJECTID), re-baseline instead of
   # blasting the case file (mirrors wds.max_new_wds_alerts_per_run /

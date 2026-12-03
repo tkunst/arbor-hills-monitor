@@ -424,6 +424,9 @@ details.data-quality-note summary { cursor: pointer; }
 .home .d { font-size: .94rem; margin-top: .2rem; }
 .home .meta { font-size: .8rem; color: var(--muted); margin-top: .35rem; }
 .home .tag { display: inline-block; font-size: .7rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; border: 1px solid var(--muted); color: var(--muted); border-radius: 999px; padding: .05rem .5rem; margin-right: .35rem; }
+.home .box .dq-sep { border: 0; border-top: 1px solid var(--border); margin: 0; }
+.home .fn { font-size: .75em; margin-left: .15em; }
+.home .fn a { text-decoration: none; }
 .home .box .data-quality-note { margin: .9rem 0 .8rem; font-size: .93rem; }
 .home .advocacy-note { margin-top: 2.75rem; padding: 1.1rem 1.3rem; border-radius: 6px; }
 .home .advocacy-note h2 { font-size: 1.05rem; margin: 0; }

@@ -32,11 +32,32 @@ def test_build_sitemap_natural_order_and_dedupe():
                     base + "page-2.html", base + "page-10.html"]
 
 
+def test_video_entries_come_from_videoobject_jsonld():
+    page = ('<link rel="canonical" href="https://arborhillsmonitor.org/v/">'
+            '<script type="application/ld+json">{"@type": "VideoObject", "name": "A & B",'
+            ' "description": "d", "thumbnailUrl": ["https://arborhillsmonitor.org/t.jpg"],'
+            ' "contentUrl": "https://arborhillsmonitor.org/v.mp4", "duration": "PT1M5S",'
+            ' "uploadDate": "2026-09-01T01:15:55-04:00"}</script>')
+    vids = gs.page_videos(page)
+    assert vids[0]["duration"] == 65
+    xml = gs.build_sitemap(["https://arborhillsmonitor.org/v/"],
+                           {"https://arborhillsmonitor.org/v/": vids})
+    assert 'xmlns:video="http://www.google.com/schemas/sitemap-video/1.1"' in xml
+    assert "<video:title>A &amp; B</video:title>" in xml
+    assert "<video:content_loc>https://arborhillsmonitor.org/v.mp4</video:content_loc>" in xml
+    assert "xmlns:video" not in gs.build_sitemap(["https://arborhillsmonitor.org/"])
+
+
+def test_committed_sitemap_lists_the_2022_event_videos():
+    with open(os.path.join(SITE, "sitemap.xml"), encoding="utf-8") as f:
+        assert f.read().count("<video:video>") == 5
+
+
 def test_committed_sitemap_is_current():
     """Adding/removing a page without re-running gen_sitemap.py fails here."""
     with open(os.path.join(SITE, "sitemap.xml"), encoding="utf-8") as f:
         committed = f.read()
-    assert committed == gs.build_sitemap(gs.collect_urls(SITE)), (
+    assert committed == gs.build_sitemap(*gs.collect_pages(SITE)), (
         "site/sitemap.xml is stale -- run: python3 scripts/gen_sitemap.py")
 
 

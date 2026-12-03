@@ -43,12 +43,18 @@ FOOTER_LEAD = f"Arbor Hills Monitor, an independent project of {LLC}."  # Trisha
 FOOTER_PAGES = (
     "index.html",
     "2022-event/index.html",
+    "2022-event/video/churned-ground/index.html",
+    "2022-event/video/flares-and-stacks/index.html",
+    "2022-event/video/hot-well-site/index.html",
+    "2022-event/video/wellhead-base-liquid/index.html",
+    "2022-event/video/wellhead-venting/index.html",
     "data/index.html",
     "data/flagged-wells/index.html",
     "data/gas-lab-analyses/index.html",
     "data/gas-migration-borings/index.html",
     "data/landfill-gas-collected/index.html",
     "data/perimeter-air/index.html",
+    "data/pfas-results/index.html",
     "data/wellfield/index.html",
     "data/wellhead-h2s/index.html",
     "faq/index.html",
@@ -60,22 +66,28 @@ FOOTER_PAGES = (
 )
 JSONLD_PAGES = (
     "index.html",
+    "2022-event/video/churned-ground/index.html",
+    "2022-event/video/flares-and-stacks/index.html",
+    "2022-event/video/hot-well-site/index.html",
+    "2022-event/video/wellhead-base-liquid/index.html",
+    "2022-event/video/wellhead-venting/index.html",
     "data/index.html",
     "data/flagged-wells/index.html",
     "data/gas-lab-analyses/index.html",
     "data/gas-migration-borings/index.html",
     "data/landfill-gas-collected/index.html",
     "data/perimeter-air/index.html",
+    "data/pfas-results/index.html",
     "data/wellfield/index.html",
     "data/wellhead-h2s/index.html",
     "faq/index.html",
 )
 
 # The types this site puts `publisher` on. schema.org defines `publisher` on
-# CreativeWork (and Event); these four are the CreativeWork subtypes in use.
+# CreativeWork (and Event); these five are the CreativeWork subtypes in use.
 # An Organization is deliberately absent: a `publisher` nested in one is valid
 # JSON that validators flag and consumers drop.
-PUBLISHER_HOLDER_TYPES = {"WebSite", "DataCatalog", "Dataset", "FAQPage"}
+PUBLISHER_HOLDER_TYPES = {"WebSite", "DataCatalog", "Dataset", "FAQPage", "VideoObject"}
 
 _FOOTER_RE = re.compile(
     r'<footer[^>]*\bclass="[^"]*\bsite-footer\b[^"]*"[^>]*>(.*?)</footer>', re.DOTALL)

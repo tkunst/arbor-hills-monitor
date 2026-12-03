@@ -75,14 +75,13 @@ BANNER_TITLE = "Automated screening alert — public hourly data"
 BENCH_INTRO = "These alerts compare public hourly readings with two Consent Judgment action levels:"
 BENCH_ITEMS = [
     "Perimeter H2S: 30 ppb, 15-minute rolling average (Consent Judgment, definition T)",
-    "Perimeter methane (CH4): 40 ppm, 15-minute rolling average (Consent Judgment, definition U). "
-    "That is about 0.08% of methane's lower explosive limit.",
+    "Perimeter methane (CH4): 40 ppm, 15-minute rolling average (Consent Judgment, definition U)",
 ]
 BENCH_FLAG = "A reading is flagged only when its raw, unrounded value is strictly above the benchmark."
 
 HEALTH_INTRO = ("Each covers a set averaging time, from 15 minutes to a lifetime. The feed does not say how "
                 "its hourly values are calculated, so one hourly value above a benchmark is not, by itself, "
-                "an exceedance of it.")
+                "an exceedance of a health benchmark.")
 # EGLE: SET-report B1 master table. ATSDR: MRL list (final 11/2016). OEHHA: chemical page
 # (acute REL 42 µg/m³, revised 1999; checked 2026-11-26; ppb conversion ours). EPA: IRIS
 # (revised 2003-07-28; ppb conversion ours).
@@ -97,7 +96,7 @@ HEALTH_ITEMS = [
 ]
 ODOR_LINE = ("California Air Resources Board ambient air quality standard, 30 ppb (0.03 ppm), 1-hour "
              "average, adopted in 1969 for odor control, not as a health level.")
-NO_METHANE_HEALTH = "Methane has no EGLE health screening level."
+NO_METHANE_HEALTH = "Methane has no health screening level from EGLE, US EPA (IRIS), ATSDR or California (OEHHA/CARB)."
 
 IS_NOT_LEAD = ("This is an automated screening alert from public hourly data. It is NOT a formal "
                "determination that a Consent Judgment action level was exceeded. It does NOT establish "
@@ -132,7 +131,7 @@ RECORD_ITEMS = [
     # number-labelled 7.0 ppb (same 2024-2026); CH4 BDL only at 0 or -1, smallest number 1 ppm.
     "Detection limits: the feed does not publish them, but its labels imply them. It labels H2S readings "
     "under 7 ppb as BDL (below detection limit), and methane readings of 0 ppm or less. The smallest values "
-    "it reports as numbers are 7 ppb H2S and 1 ppm methane. The H2S figure is above some of the health "
+    "it reports as numbers are 7 ppb H2S and 1 ppm methane. The H2S detectable limit is above some of the health "
     "benchmarks listed above, such as the EPA reference concentration (about 1.4 ppb).",
 ]
 SUSPECT_FOOT_TAIL = ("These periods come from the perimeter-air dataset's data-quality note. Values are "
@@ -154,6 +153,39 @@ def num(v) -> str:
     return f"{f:,.0f}" if abs(f) >= 1000 and f == int(f) else f"{f:g}"
 
 
+_COMPASS8 = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+
+
+def compass8(deg) -> str:
+    """8-point compass label for a direction in degrees, with the same 45-degree
+    bins the source uses for its own Direction_Text (N = 337.5-22.5, NE = 22.5-67.5,
+    ...); '' when the degrees are missing or unparseable."""
+    try:
+        d = float(deg) % 360
+    except (TypeError, ValueError):
+        return ""
+    return _COMPASS8[int((d + 22.5) // 45) % 8]
+
+
+def wind_text(r: dict) -> str:
+    """Wind cell for the latest-reading table: '1.1 mph, from 51° NE' (speed first,
+    Trisha 2026-12-02).
+
+    The feed's Direction is degrees the wind blows FROM (Barr's dashboard labels it
+    "Wind Direction (out of)") and Speed is mph (dashboard "Wind Speed (mph)"). The
+    compass word comes from the feed's Direction_Text when present, else from the
+    degrees, so a fallback fetch without Direction_Text (2026-12-02: a transient 503
+    on the extended field list) no longer prints a bare, unlabeled number."""
+    deg = r.get("dir")
+    word = (r.get("dir_text") or "").strip() or compass8(deg)
+    if deg is None or num(deg) == "":
+        direction = f"from {word}" if word else "direction n/a"
+    else:
+        direction = f"from {num(deg)}°" + (f" {word}" if word else "")
+    speed = num(r.get("wind"))
+    return f"{speed} mph, {direction}" if speed != "" else f"speed n/a, {direction}"
+
+
 def unit(gas: str) -> str:
     return gc.gas_unit(gas)
 
@@ -172,6 +204,35 @@ def utc_hm(iso: str) -> str:
         return datetime.fromisoformat(str(iso).replace("Z", "+00:00")).astimezone(timezone.utc).strftime("%H:%M UTC")
     except (TypeError, ValueError):
         return ""
+
+
+def _utc(iso: str):
+    try:
+        return datetime.fromisoformat(str(iso).replace("Z", "+00:00")).astimezone(timezone.utc)
+    except (TypeError, ValueError):
+        return None
+
+
+def utc_span(a: str, b: str) -> str:
+    """'10:00 to 14:00 UTC' on one UTC date; 'Dec 1 10:00 to Dec 2 11:00 UTC' across
+    midnight UTC, so a long span never reads like a one-hour window."""
+    da, db = _utc(a), _utc(b)
+    if da is None or db is None:
+        return ""
+    if da.date() == db.date():
+        return f"{da:%H:%M} to {db:%H:%M} UTC"
+    return f"{da:%b} {da.day} {da:%H:%M} to {db:%b} {db.day} {db:%H:%M} UTC"
+
+
+def _run_span_text(h: list) -> str:
+    """Lede sentence for the batch: number of hourly readings AND elapsed hours (33
+    readings from 10 PM to 6 AM next-day-but-one is 32 hours, not a "33-hour run")."""
+    n = len(h)
+    if n == 1:
+        return f"This run covered 1 hourly reading, {et_short(h[0])}."
+    a, b = _utc(h[0]), _utc(h[-1])
+    span = (f" ({round((b - a).total_seconds() / 3600):g} hours)" if a and b else "")
+    return f"This run covered {n} hourly readings, {et_short(h[0])} to {et_short(h[-1])}{span}."
 
 
 def _when(iso: str, first_iso: str) -> str:
@@ -347,8 +408,7 @@ def _highest_phrase(m: dict) -> str:
 def lede_text(m: dict) -> tuple[str, str]:
     """(first sentence, counts sentence + max)."""
     h = m["hours"]
-    first = (f"This {len(h)}-hour run covered {et_short(h[0])} to {et_short(h[-1])}." if h else
-             "This run had no readings.")
+    first = (_run_span_text(h) if h else "This run had no readings.")
     counts = (f"{m['n_opened']} episode(s) opened, {m['n_closed']} returned below, "
               f"{m['n_still']} still above at the end of the run.")
     return first, counts + " " + _highest_phrase(m)
@@ -488,12 +548,49 @@ def silent_text(r: dict, batch_start: str = "") -> str:
     return "no data at all this run (no H2S, methane or wind)"
 
 
+def _and(xs: list[str]) -> str:
+    xs = list(xs)
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " or " + xs[-1]
+
+
+def silent_channels(m: dict) -> dict:
+    """{gas: [stations]} whose gas channel has NO value in any hour of this run while
+    the same station's other gas kept reporting (Trisha 12/2: MS-1 and MS-6 H2S have
+    been empty since Oct 19, 2026 but the email said "No stuck sensor noted"). Derived
+    from the run's own readings, so it needs no hand-kept config."""
+    out: dict = {}
+    series, sent = m.get("series") or {}, m.get("sentinels")
+    for gas in gc.GASES:
+        others = [g for g in gc.GASES if g != gas]
+        sts = [st for st in (m.get("stations") or [])
+               if series.get(st)
+               and all(gc.is_no_data(r, gas, sent) for r in series[st].values())
+               and any(not gc.is_no_data(r, o, sent) for r in series[st].values() for o in others)]
+        if sts:
+            out[gas] = sts
+    return out
+
+
 def event_pairs(m: dict) -> list[tuple[str, str]]:
     eps = m["episodes"]
-    isos = [x.get("opened_at", "") for x in eps] + [x["closed"]["cleared_at"] for x in eps if x["closed"]] + \
-        [r["as_of"] for r in m["monitor_rows"] if r.get("as_of")]
-    isos = sorted(i for i in isos if i)
-    period = f"{et_short(isos[0])} to {et_short(isos[-1])} ({utc_hm(isos[0])} to {utc_hm(isos[-1])})" if isos else "n/a"
+    # Episodes span = first episode start to last return below (Trisha 12/2: the old
+    # "Period" ran to the newest reading of ANY station, so 1-hour episodes read as 25 h).
+    # An episode still above at the end runs to the batch's last reading, and says so.
+    opens = sorted(x.get("opened_at", "") for x in eps if x.get("opened_at"))
+    ends = [x["closed"]["cleared_at"] for x in eps if x["closed"] and x["closed"].get("cleared_at")]
+    still = any(not x["closed"] for x in eps)
+    if still and m["hours"]:
+        ends.append(m["hours"][-1])
+    ends = sorted(ends)
+    if opens and ends:
+        a, b = opens[0], max(ends[-1], opens[0])
+        period = f"{et_short(a).removesuffix(' ET')} to {_when(b, a)} ET ({utc_span(a, b)})"
+        if still:
+            period += "; still above at the end of the run"
+    elif opens:
+        period = f"from {et_short(opens[0])} ({utc_hm(opens[0])})"
+    else:
+        period = "n/a"
     status = f"{m['n_opened']} newly detected; {m['n_closed']} returned below; {m['n_still']} still above"
     dq = f"{m['reporting']} of {m['n_expected']} stations reporting"
     dq += (" (expected count is the legacy default; gfl_air.expected_stations not configured). "
@@ -507,20 +604,26 @@ def event_pairs(m: dict) -> list[tuple[str, str]]:
     if m["unexpected"]:
         dq += (f"Listed but not in this monitor's configured roster: {', '.join(m['unexpected'])} "
                f"(not counted toward the {m['n_expected']} expected). ")
-    dq += "No-data and test markers (999, 99999, TEST) are never flagged. The source does not publish calibration status. "
+    dq += "Test markers and no-data status (999, 99999, TEST) are never flagged. The source does not publish calibration status. "
     names = [f"{p['station']} {_GAS_LABEL[p['gas']]}" for p in m["stuck"]]
     if names:
         grid_gases = [g for g in gc.GASES if g in m["gases"] and any(p["gas"] == g for p in m["stuck"])]
         where = (f" (lilac in the {' and '.join(_GAS_LABEL[g] for g in grid_gases)} grid)" if grid_gases else "")
         dq += f"Stuck sensor noted: {', '.join(names)}{where}; details in the note at the end."
-    else:
-        dq += "No stuck sensor noted for this period."
+    silent = silent_channels(m)
+    for gas, sts in silent.items():
+        dq += (f"{_GAS_LABEL[gas]} sensor silent: no {_GAS_LABEL[gas]} value from {_and(sts)} in any hour "
+               f"of this run, while {'its' if len(sts) == 1 else 'their'} "
+               f"{' and '.join(_GAS_LABEL[g] for g in gc.GASES if g != gas)} kept reporting. "
+               f"Treat that {_GAS_LABEL[gas]} as missing, not as clean air. ")
+    if not names and not silent:
+        dq += "No stuck or silent sensor noted for this run."
     return [
         ("Facility", FACILITY), ("Responsible party", RESPONSIBLE), ("Authority", AUTHORITY),
         ("Event IDs", ", ".join(x.get("event_id", "") for x in eps)), ("Status", status),
-        ("Period", period),
+        ("Episodes", period),
         ("Source", f"GFL public perimeter-air dashboard, retrieved {et_short(m['retrieved'])} ({utc_hm(m['retrieved'])})"),
-        ("Data quality", dq),
+        ("Data quality", dq.strip()),
     ]
 
 
@@ -558,22 +661,23 @@ def render_text(m: dict) -> str:
         dur = duration_text(x)
         L.append(f"  {episode_head(x)} [{status}]" + (f" [{dur}]" if dur else ""))
         L.append(f"    {episode_line(x)}" + (f" Map: {map_url(m, x['station'])}" if map_url(m, x['station']) else ""))
-    L += ["", "ALL PERIMETER MONITORS, LATEST READING (station: H2S ppb | CH4 ppm | wind)"]
+    L += ["", "ALL PERIMETER MONITORS, LATEST READING (station: H2S ppb | CH4 ppm | wind mph, from °)"]
     for r in m["monitor_rows"]:
         if r.get("silent"):
             L.append(f"  {r['station']}: {silent_text(r, m['hours'][0] if m['hours'] else '')}")
             continue
         h = latest_cell(m, r, "h2s")[1]
         c = latest_cell(m, r, "ch4")[1]
-        wind = f"{r.get('dir_text') or r.get('dir') or '?'} {num(r.get('wind'))} mph"
+        wind = wind_text(r)
         L.append(f"  {r['station']}: {h} | {c} | {wind}")
     if asof_line(m):
         L.append(f"  {asof_line(m)}")
     L += ["", f"Live dashboard: {m['link']}", "", "HOW TO READ THIS ALERT", "", "Benchmarks", BENCH_INTRO]
     L += [f"  - {x}" for x in BENCH_ITEMS] + [BENCH_FLAG, "", "H2S health benchmarks", HEALTH_INTRO]
     L += [f"  - {x}" for x in HEALTH_ITEMS] + [f"H2S odor standard: {ODOR_LINE}", NO_METHANE_HEALTH, ""]
-    L += ["What this alert is, and is not", IS_NOT_LEAD] + [f"  - {x}" for x in IS_NOT_ITEMS] + ["", "Event details"]
-    L += [f"  {k}: {v}" for k, v in event_pairs(m)] + ["", "Where each level is measured"]
+    # Event details sit between the H2S health block and "What this alert is" (Trisha 2026-12-02).
+    L += ["Event details"] + [f"  {k}: {v}" for k, v in event_pairs(m)] + [""]
+    L += ["What this alert is, and is not", IS_NOT_LEAD] + [f"  - {x}" for x in IS_NOT_ITEMS] + ["", "Where each level is measured"]
     L += [f"  - {x}" for x in WHERE_ITEMS] + [REGIMES, "", "Record and timing"]
     L += [f"  - {x}" for x in RECORD_ITEMS]
     foot = suspect_footnote(m)
@@ -590,27 +694,41 @@ def _row(inner: str, pad: str = "18px 28px 0 28px") -> str:
     return f'<tr><td style="padding:{pad};">{inner}</td></tr>'
 
 
-def _h2(title: str, tail: str = "", count=None) -> str:
+# "How to read this alert" is set small (Trisha 2026-12-02): its smallest text (the 12px
+# subheads and Event-detail labels) is 8 pt, and every other size in the section keeps
+# its ratio to that, i.e. scaled by 8pt/12px. Sizes elsewhere in the email are unchanged.
+SMALL_SCALE = 8 / 12
+
+
+def _fs(px: float, small: bool = False) -> str:
+    """A CSS length: 'Npx' normally; in the small section, px * SMALL_SCALE in pt."""
+    if not small:
+        return f"{px:g}px"
+    return f"{round(px * SMALL_SCALE, 1):g}pt"
+
+
+def _h2(title: str, tail: str = "", count=None, small: bool = False) -> str:
     c = f' <span style="font-weight:normal;color:{MON_MUTED};">({count})</span>' if count is not None else ""
-    t = f' <span style="font-weight:normal;font-size:14px;color:{MON_MUTED};">{e(tail)}</span>' if tail else ""
-    return _row(f'<div style="font-family:{SERIF};font-size:18px;line-height:24px;font-weight:bold;color:{MON_FG};'
+    t = f' <span style="font-weight:normal;font-size:{_fs(14, small)};color:{MON_MUTED};">{e(tail)}</span>' if tail else ""
+    return _row(f'<div style="font-family:{SERIF};font-size:{_fs(18, small)};line-height:{_fs(24, small)};font-weight:bold;color:{MON_FG};'
                 f'border-bottom:1px solid {MON_BORDER};padding-bottom:6px;">{e(title)}{c}{t}</div>', "26px 28px 4px 28px")
 
 
-def _h3(text: str) -> str:
-    return _row(f'<div style="font-family:{SANS};font-size:12px;line-height:18px;letter-spacing:0.5px;'
+def _h3(text: str, small: bool = False) -> str:
+    return _row(f'<div style="font-family:{SANS};font-size:{_fs(12, small)};line-height:{_fs(18, small)};letter-spacing:0.5px;'
                 f'text-transform:uppercase;font-weight:bold;color:{MON_FG};">{e(text)}</div>', "16px 28px 0 28px")
 
 
-def _p(html_text: str, size: int = 14, color: str = MON_MUTED, pad: str = "4px 28px 0 28px") -> str:
-    return _row(f'<div style="font-family:{SERIF};font-size:{size}px;line-height:{int(size * 1.55)}px;'
+def _p(html_text: str, size: int = 14, color: str = MON_MUTED, pad: str = "4px 28px 0 28px",
+       small: bool = False) -> str:
+    return _row(f'<div style="font-family:{SERIF};font-size:{_fs(size, small)};line-height:{_fs(int(size * 1.55), small)};'
                 f'color:{color};">{html_text}</div>', pad)
 
 
-def _ul(items: list[str]) -> str:
+def _ul(items: list[str], small: bool = False) -> str:
     lis = "".join(f'<li style="margin:0 0 4px 0;">{e(x)}</li>' for x in items)
-    return _row(f'<ul style="margin:4px 0 0 0;padding-left:18px;font-family:{SERIF};font-size:14px;'
-                f'line-height:21px;color:{MON_MUTED};">{lis}</ul>', "2px 28px 0 28px")
+    return _row(f'<ul style="margin:4px 0 0 0;padding-left:18px;font-family:{SERIF};font-size:{_fs(14, small)};'
+                f'line-height:{_fs(21, small)};color:{MON_MUTED};">{lis}</ul>', "2px 28px 0 28px")
 
 
 def _chip(text: str, *, suspect: bool = False) -> str:
@@ -657,7 +775,7 @@ def _legend(m: dict, gas: str, k: int) -> str:
 
 def _latest_table(m: dict) -> str:
     head = (f'<tr><th style="{_TH}">Station</th><th style="{_TH}">H2S ppb</th>'
-            f'<th style="{_TH}">CH4 ppm</th><th style="{_TH}">Wind</th></tr>')
+            f'<th style="{_TH}">CH4 ppm</th><th style="{_TH}">Wind (mph, from °)</th></tr>')
     body = ""
     for r in m["monitor_rows"]:
         if r.get("silent"):
@@ -677,7 +795,7 @@ def _latest_table(m: dict) -> str:
                 cells += f'<td style="{_TD}background:#fde4b8;"><b>{e(txt)}</b></td>'
             else:
                 cells += f'<td style="{_TD}">{e(txt)}</td>'
-        wind = f"{r.get('dir_text') or r.get('dir') or '?'} {num(r.get('wind'))} mph"
+        wind = wind_text(r)
         body += f'<tr><td style="{_TD}"><b>{e(r["station"])}</b></td>{cells}<td style="{_TD}white-space:nowrap;">{e(wind)}</td></tr>'
     asof = asof_line(m)
     asof_html = (f'<div style="font-family:{SANS};font-size:13px;line-height:20px;color:{MON_MUTED};'
@@ -735,29 +853,29 @@ def render_html(m: dict) -> str:
         rows += _row(f'<a href="{href}" style="display:inline-block;font-family:{SANS};font-size:14px;line-height:20px;'
                      f'color:{MON_LINK};text-decoration:none;border:1px solid {MON_LINK};border-radius:4px;'
                      f'padding:8px 14px;">Live dashboard &rarr;</a>', "20px 28px 4px 28px")
-    rows += _h2("How to read this alert")
-    rows += _h3("Benchmarks") + _p(e(BENCH_INTRO)) + _ul(BENCH_ITEMS) + _p(e(BENCH_FLAG))
-    rows += _h3("H2S health benchmarks") + _p(e(HEALTH_INTRO)) + _ul(HEALTH_ITEMS)
-    rows += _p(f"<b>H2S odor standard:</b> {e(ODOR_LINE)}") + _p(e(NO_METHANE_HEALTH))
+    rows += _h2("How to read this alert", small=True)
+    rows += _h3("Benchmarks", small=True) + _p(e(BENCH_INTRO), small=True) + _ul(BENCH_ITEMS, small=True) + _p(e(BENCH_FLAG), small=True)
+    rows += _h3("H2S health benchmarks", small=True) + _p(e(HEALTH_INTRO), small=True) + _ul(HEALTH_ITEMS, small=True)
+    rows += _p(f"<b>H2S odor standard:</b> {e(ODOR_LINE)}", small=True) + _p(e(NO_METHANE_HEALTH), small=True)
     lead = e(IS_NOT_LEAD).replace("NOT a formal determination", "<b>NOT a formal determination</b>") \
         .replace("does NOT establish", "does <b>NOT</b> establish")
-    rows += _h3("What this alert is, and is not") + _p(lead) + _ul(IS_NOT_ITEMS)
     trs = ""
     for k, v in event_pairs(m):
         val = e(v)
         if k == "Source" and href:
             val = val.replace("GFL public perimeter-air dashboard",
                               f'<a href="{href}" style="color:{MON_LINK};">GFL public perimeter-air dashboard</a>', 1)
-        trs += (f'<tr><td valign="top" style="font-family:{SANS};font-size:12px;line-height:18px;color:{MON_MUTED};'
+        trs += (f'<tr><td valign="top" style="font-family:{SANS};font-size:{_fs(12, True)};line-height:{_fs(18, True)};color:{MON_MUTED};'
                 f'padding:4px 12px 4px 0;white-space:nowrap;">{e(k)}</td><td valign="top" style="font-family:{SERIF};'
-                f'font-size:14px;line-height:21px;color:{MON_FG};padding:4px 0;">{val}</td></tr>')
-    rows += _h3("Event details") + _row(f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">{trs}</table>', "10px 28px 0 28px")
-    rows += _h3("Where each level is measured") + _ul(WHERE_ITEMS) + _p(e(REGIMES))
-    rows += _h3("Record and timing") + _ul(RECORD_ITEMS)
+                f'font-size:{_fs(14, True)};line-height:{_fs(21, True)};color:{MON_FG};padding:4px 0;">{val}</td></tr>')
+    rows += _h3("Event details", small=True) + _row(f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">{trs}</table>', "10px 28px 0 28px")
+    rows += _h3("What this alert is, and is not", small=True) + _p(lead, small=True) + _ul(IS_NOT_ITEMS, small=True)
+    rows += _h3("Where each level is measured", small=True) + _ul(WHERE_ITEMS, small=True) + _p(e(REGIMES), small=True)
+    rows += _h3("Record and timing", small=True) + _ul(RECORD_ITEMS, small=True)
     foot = suspect_footnote(m)
     if foot:
         name, rest = foot.split(": ", 1)
-        rows += _p(f'<span style="font-size:13px;"><b>{e(name)}:</b> {e(rest)}</span>')
+        rows += _p(f'<span style="font-size:{_fs(13, True)};"><b>{e(name)}:</b> {e(rest)}</span>', small=True)
     rows += _row("", "8px 28px 0 28px")
     rows += FOOTER_SLOT
     return f"""<!DOCTYPE html>

@@ -90,6 +90,7 @@ ORG_ALLOWLIST = [
     "Materials Management Division", "Arbor Hills", "Washtenaw", "Michigan",
     "United States", "Waste Data System", "Subsurface Oxidation",
     "Consent Judgment", "Consent Judgement", "Consent Order", "Consent Decree",
+    "Attorney General",  # an office (Michigan Department of Attorney General), not a person; Trisha OK 2026-11-30
     "Elevated Temperature Landfill", "Waste Data", "Remediation Area",
     "Well Type", "Well Master List", "Wellhead Protection", "Pic",
     "Northville Twp", "Health Department", "Toll Brothers",

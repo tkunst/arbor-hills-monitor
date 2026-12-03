@@ -80,6 +80,15 @@ def _load_sites() -> list[dict]:
     return cfg.get("nsite_sites") or []
 
 
+def _load_pending() -> list[dict]:
+    """Hand-curated renewal applications not yet on public notice
+    (config.yml public_comment.pending_reissuances)."""
+    import yaml  # local import: only this entrypoint needs it
+    with open(os.path.join(REPO_ROOT, "config.yml"), encoding="utf-8") as f:
+        cfg = yaml.safe_load(f)
+    return ((cfg.get("public_comment") or {}).get("pending_reissuances")) or []
+
+
 def _display_name(site: dict) -> str:
     """A reader-friendly facility label: the shared alias map from findings_feed,
     with a trailing ' (SRN)' suffix stripped (the raw config names carry it to
@@ -211,7 +220,7 @@ def main() -> None:
         state, open_entries, fetched_srns, rop_fetched, rop_final_srns, today)
 
     generated_at = now_utc.strftime("%Y-%m-%d %H:%M UTC")
-    page = pcf.render_page(open_render, closed_render, generated_at, errors)
+    page = pcf.render_page(open_render, closed_render, generated_at, errors, pending=_load_pending())
 
     os.makedirs(OUT_DIR, exist_ok=True)
     with open(os.path.join(OUT_DIR, "index.html"), "w", encoding="utf-8") as f:

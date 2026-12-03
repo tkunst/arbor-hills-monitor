@@ -1,7 +1,57 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">
   <url><loc>https://arborhillsmonitor.org/</loc></url>
   <url><loc>https://arborhillsmonitor.org/2022-event/</loc></url>
+  <url><loc>https://arborhillsmonitor.org/2022-event/video/churned-ground/</loc>
+    <video:video>
+      <video:thumbnail_loc>https://arborhillsmonitor.org/2022-event/media/posters/churned-ground.jpg</video:thumbnail_loc>
+      <video:title>Video: Churned ground beside a gas wellhead, Arbor Hills Landfill, August 8, 2022</video:title>
+      <video:description>A close view of the churned ground and pooled liquid beside the wellhead. Geotagged at the landfill. Video of the 2022 subsurface event at the Arbor Hills Landfill in Salem Township, Washtenaw County, Michigan, recorded August 8, 2022.</video:description>
+      <video:content_loc>https://arborhillsmonitor.org/2022-event/media/churned-ground.mp4</video:content_loc>
+      <video:duration>7</video:duration>
+      <video:publication_date>2026-09-01T01:15:55-04:00</video:publication_date>
+    </video:video>
+  </url>
+  <url><loc>https://arborhillsmonitor.org/2022-event/video/flares-and-stacks/</loc>
+    <video:video>
+      <video:thumbnail_loc>https://arborhillsmonitor.org/2022-event/media/posters/flares-and-stacks.jpg</video:thumbnail_loc>
+      <video:title>Video: Gas plumes at the flares and stacks, Arbor Hills Landfill, August 9, 2022</video:title>
+      <video:description>The site's gas-management facility, filmed from the grassed perimeter embankment in visible light and in infrared (optical gas imaging). In the infrared views, gas shows as dark plumes at the flares and rising from an engine or turbine stack. Video of the 2022 subsurface event at the Arbor Hills Landfill in Salem Township, Washtenaw County, Michigan, recorded August 9, 2022.</video:description>
+      <video:content_loc>https://arborhillsmonitor.org/2022-event/media/flares-and-stacks.mp4</video:content_loc>
+      <video:duration>50</video:duration>
+      <video:publication_date>2026-09-01T01:15:55-04:00</video:publication_date>
+    </video:video>
+  </url>
+  <url><loc>https://arborhillsmonitor.org/2022-event/video/hot-well-site/</loc>
+    <video:video>
+      <video:thumbnail_loc>https://arborhillsmonitor.org/2022-event/media/posters/hot-well-site.jpg</video:thumbnail_loc>
+      <video:title>Video: Visible and infrared footage of a displaced gas wellhead, Arbor Hills Landfill, August 9, 2022</video:title>
+      <video:description>The affected landfill slope filmed from below, then the displaced gas wellhead up close, in visible light and in infrared. The infrared views show three people at the wellhead in a dense plume, and vapor rising from the wellhead base. Some infrared segments use a relief-style display. Video of the 2022 subsurface event at the Arbor Hills Landfill in Salem Township, Washtenaw County, Michigan, recorded August 9, 2022.</video:description>
+      <video:content_loc>https://arborhillsmonitor.org/2022-event/media/hot-well-site.mp4</video:content_loc>
+      <video:duration>43</video:duration>
+      <video:publication_date>2026-09-01T01:15:55-04:00</video:publication_date>
+    </video:video>
+  </url>
+  <url><loc>https://arborhillsmonitor.org/2022-event/video/wellhead-base-liquid/</loc>
+    <video:video>
+      <video:thumbnail_loc>https://arborhillsmonitor.org/2022-event/media/posters/wellhead-base-liquid.jpg</video:thumbnail_loc>
+      <video:title>Video: Pooled liquid and steam at a gas wellhead, Arbor Hills Landfill, August 8, 2022</video:title>
+      <video:description>A close view of the wellhead base, with pooled liquid and steam rising from the wet ground. Geotagged at the landfill. Video of the 2022 subsurface event at the Arbor Hills Landfill in Salem Township, Washtenaw County, Michigan, recorded August 8, 2022.</video:description>
+      <video:content_loc>https://arborhillsmonitor.org/2022-event/media/wellhead-base-liquid.mp4</video:content_loc>
+      <video:duration>19</video:duration>
+      <video:publication_date>2026-09-01T01:15:55-04:00</video:publication_date>
+    </video:video>
+  </url>
+  <url><loc>https://arborhillsmonitor.org/2022-event/video/wellhead-venting/</loc>
+    <video:video>
+      <video:thumbnail_loc>https://arborhillsmonitor.org/2022-event/media/posters/wellhead-venting.jpg</video:thumbnail_loc>
+      <video:title>Video: Vapor venting at a displaced gas wellhead, Arbor Hills Landfill, August 8, 2022</video:title>
+      <video:description>The displaced gas wellhead seen across the slope, standing in a pit of subsided ground with vapor venting beside it. Geotagged at the landfill. Video of the 2022 subsurface event at the Arbor Hills Landfill in Salem Township, Washtenaw County, Michigan, recorded August 8, 2022.</video:description>
+      <video:content_loc>https://arborhillsmonitor.org/2022-event/media/wellhead-venting.mp4</video:content_loc>
+      <video:duration>5</video:duration>
+      <video:publication_date>2026-09-01T01:15:55-04:00</video:publication_date>
+    </video:video>
+  </url>
   <url><loc>https://arborhillsmonitor.org/corrections/</loc></url>
   <url><loc>https://arborhillsmonitor.org/data/</loc></url>
   <url><loc>https://arborhillsmonitor.org/data/flagged-wells/</loc></url>
@@ -9,6 +59,7 @@
   <url><loc>https://arborhillsmonitor.org/data/gas-migration-borings/</loc></url>
   <url><loc>https://arborhillsmonitor.org/data/landfill-gas-collected/</loc></url>
   <url><loc>https://arborhillsmonitor.org/data/perimeter-air/</loc></url>
+  <url><loc>https://arborhillsmonitor.org/data/pfas-results/</loc></url>
   <url><loc>https://arborhillsmonitor.org/data/wellfield/</loc></url>
   <url><loc>https://arborhillsmonitor.org/data/wellhead-h2s/</loc></url>
   <url><loc>https://arborhillsmonitor.org/disclaimer/</loc></url>

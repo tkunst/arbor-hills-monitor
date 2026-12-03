@@ -393,8 +393,39 @@ def render_closed_table(entries: list[dict]) -> str:
             f"{head}<tbody>{''.join(rows)}</tbody></table></div>")
 
 
+NO_COMMENT_YET = "No public comment yet"
+
+
+def render_pending_table(entries: list[dict]) -> str:
+    """PERMIT RENEWALS FILED, NOT YET ON PUBLIC NOTICE: Facility / Permit /
+    Renewal application / Filed / EGLE status / Public comment. Rows come from
+    config.yml `public_comment.pending_reissuances` (hand-curated from EGLE's
+    MiEnviro submissions list; the active-notice feed has nothing to show until
+    EGLE notices the draft permit)."""
+    if not entries:
+        return "<p>None right now.</p>"
+    rows = []
+    for e in sorted(entries, key=lambda e: str(e.get("filed") or "")):
+        filed = str(e.get("filed") or "")
+        rows.append(
+            "<tr>"
+            f"<td>{_esc(e.get('facility'))}</td>"
+            f"<td>{_esc(e.get('permit'))}</td>"
+            f"<td>{_esc(e.get('application'))}</td>"
+            f"<td>{_esc(_short_date(filed)) if filed else 'n/a'}</td>"
+            f"<td>{_esc(e.get('status'))}</td>"
+            f"<td>{_esc(e.get('comment') or NO_COMMENT_YET)}</td>"
+            "</tr>"
+        )
+    head = ("<thead><tr><th>Facility</th><th>Permit</th><th>Renewal application</th>"
+            "<th>Filed</th><th>EGLE status</th><th>Public comment</th></tr></thead>")
+    return ('<div class="pc-scroll"><table class="pc-table">'
+            f"{head}<tbody>{''.join(rows)}</tbody></table></div>")
+
+
 def render_page(open_entries: list[dict], closed_entries: list[dict],
-                generated_at: str, errors: list[str] | None = None) -> str:
+                generated_at: str, errors: list[str] | None = None,
+                pending: list[dict] | None = None) -> str:
     """Full static HTML for site/public-comment/index.html.
 
     `generated_at` is a UTC timestamp string; because the per-row countdown is
@@ -426,6 +457,11 @@ def render_page(open_entries: list[dict], closed_entries: list[dict],
         )
 
     body = (f"<h2>Open for comment</h2>\n{render_open_table(open_entries)}\n\n"
+            "<h2>Permit renewals filed, not yet on public notice</h2>\n"
+            "<p>Renewal applications EGLE has received for Arbor Hills permits. "
+            "None has a public comment period yet; a period opens only when EGLE "
+            "posts a public notice, and it then appears in the Open table above.</p>\n"
+            f"{render_pending_table(pending or [])}\n\n"
             f"<h2>Closed public comments</h2>\n{render_closed_table(closed_entries)}")
 
     # Hidden, machine-readable state for the next run (see render_state_block).

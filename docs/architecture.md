@@ -684,6 +684,15 @@ behavior, update its entry here in the same PR.
   `_Text = TEST` value as a sentinel (anomaly, never an exceedance) and
   `reading_to_measurements` drops it; an urgent/watch reason ends `(source label: X)` when
   the feed prints a word beside the value (e.g. `(source label: ERR)`).
+  **Transient ArcGIS errors (2026-12-02):** `GflAirFetchError.arcgis_code` carries the
+  error body's code. A 5xx (`is_transient_arcgis_error`; live 2026-10-31 and 2026-12-02:
+  code 503 "User couldn't access this resource … mapserver") re-runs the SAME query
+  (`_query_retrying_transient`, 2 × 5 s) before `_query_readings` or
+  `fetch_station_coords` falls back to a smaller field list; only a 400 (a renamed or
+  dropped field) or a 5xx that outlasts the retries falls back, and
+  `FIELDS_FALLBACK_REASON` tells the watcher which it was. Before this, one 503 made the
+  daily run capture the day's readings with the core fields only and exit 1 with a
+  "schema changed" message that was false both times.
 - `gfl_air_watcher.py` — daily poll of the GFL air feed: incremental OBJECTID
   cursor (in the `GFL Air` tab), readings → Measurements (`basis=measured`),
   same-day exceedance alerts via its own classifier. Gated on `gfl_air.enabled`.
@@ -768,6 +777,18 @@ behavior, update its entry here in the same PR.
   hours/day (`LOUD_HOURS_UTC`), which exit 1 so a persistent failure still
   surfaces a few times a day. Gated on `gfl_air.hourly_capture.enabled`
   (added + activated together, 2026-10-06, Trisha).
+  **Schedule starvation (2026-12-02):** GitHub has delivered this repo's `schedule`
+  events hours late and dropped most of them since late August 2026 (platform-wide,
+  github.com/orgs/community/discussions/207346; measured here: this job ran 3-5
+  times a day in October and 1-3 in late November, the daily `gfl-air` fired 4-10 h
+  late every day). The workflow therefore also runs on `workflow_run: completed` of
+  every other scheduled workflow in the repo (~30 prompt triggers a day at scattered
+  times; `tests/test_workflow_triggers.py` keeps the list equal to the set of
+  scheduled workflows, chain depth 2). Bursts collapse under the concurrency group
+  (one running + one pending; the rest show as cancelled). The reliable fix is an
+  external scheduler calling `workflow_dispatch` — runbook in
+  `docs/external-scheduler.md` (Cloudflare Worker cron; needs a fine-grained PAT,
+  Trisha's step).
 - `gfl_feed_snapshot.py` — **ADR 063**: a monthly FULL snapshot of GFL's public
   perimeter-air feed (every row of every layer, ~226k hourly H2S/CH4 readings,
   verbatim) with change detection against the previous snapshot — the backstop

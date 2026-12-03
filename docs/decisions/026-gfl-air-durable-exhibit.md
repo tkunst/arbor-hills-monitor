@@ -124,6 +124,22 @@ catches upstream deletions or edits. A one-time manual full snapshot of the whol
 fields; `mode: all` captured 120 of 120 perimeter readings, each with numeric values,
 labels, and the full raw record.
 
+**Addendum 2026-12-02 — a server error is not a schema change.** The core-field fallback
+fired on 2026-10-31 and 2026-12-02 with the server answering the extended field list with
+an ArcGIS error body `code 503, "User couldn't access this resource
+'gfl/gfl_arbor_hills_public_web_data.mapserver'"`. Both runs captured the day's readings
+(137 and 198) with the core fields only — no `Relative_Humidity`, `Barometric_Pressure`,
+`Direction_Text`, `Date_Text` — and exited 1 saying the source's schema had changed. It
+had not: the same 14-field query succeeded again minutes later, and a genuinely rejected
+field answers code 400 (both verified live 2026-12-02). The client now keeps the error
+code (`GflAirFetchError.arcgis_code`), re-runs the SAME query twice (5 s apart) after a
+5xx, and only falls back to the core fields on a 400 or a 5xx that outlasts the retries;
+the run log and the exit-1 message then say which one it was (`FIELDS_FALLBACK_REASON`)
+instead of asserting a schema change. The two thin captures stay as they are (immutable
+files); the monthly full-feed snapshot (ADR 063) holds every field for those readings —
+the 2026-11-02 snapshot covers the October gap, and the snapshot dispatched by hand on
+2026-12-02 (the scheduled 14:17 UTC run that day never started) covers the December one.
+
 ## Addendum 2026-10-06 (hourly): capture about every hour
 
 **Why.** The daily run (8am ET) captures every reading since its last poll, so a reading
@@ -162,3 +178,21 @@ steps in (and the daily run's Sheet cursor shares the same blind spot).
 **Real-specimen check.** With a cursor three hours behind the live feed and the upload
 stubbed out, the job fetched and captured 15 readings (MS-2 to MS-6, 3 hours; MS-1 is
 silent), each with all 14 source fields in `raw`.
+
+**Addendum 2026-12-02 — the "hourly" capture was never hourly.** GitHub's `schedule`
+event has been delivered hours late and mostly dropped, for every scheduled workflow in
+this repo, since late August 2026 (platform-wide; github.com/orgs/community/discussions/207346,
+unanswered by GitHub staff as of 2026-12-02; `workflow_dispatch` runs start within seconds).
+Measured from the run history: `gfl-air-hourly-capture` (cron `23 * * * *`) ran 3-5 times a
+day through October and 1-3 a day in late November; `egle-newsroom-watch` (cron every 3 h)
+2-5 a day; the daily `gfl-air` (cron 13:00 UTC) fired 4-10 hours late every day since at
+least 2026-09-23 and ran at 03:16 UTC on 2026-12-01; the monthly `gfl-feed-snapshot` never
+started on 2026-12-02 (dispatched by hand). So the capture window this ADR set at "about an
+hour" was really 8-12 hours. Two-part fix: (1) in-repo, no infrastructure —
+`gfl-air-hourly-capture.yml` also triggers on `workflow_run: completed` of every other
+scheduled workflow (promptly delivered), ~30 scattered captures a day, pinned by
+`tests/test_workflow_triggers.py`; (2) an external scheduler (Cloudflare Worker cron)
+calling `workflow_dispatch` for the hourly capture, the daily `gfl-air` at 13:00 UTC and the
+monthly snapshot — runbook in `docs/external-scheduler.md`; it needs a fine-grained GitHub
+token and a Worker deploy, which are Trisha's to create. The cron triggers stay in every
+workflow as the fallback.
