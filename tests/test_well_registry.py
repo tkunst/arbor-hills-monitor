@@ -52,7 +52,8 @@ def test_committed_registry_loads_with_its_counts():
     reg = wa.load_registry()
     doc = _committed()
     assert doc["counts"] == {"aliases": len(reg.aliases), "new_wells": len(reg.new_wells),
-                             "probes": len(reg.probes), "points": len(reg.points)}
+                             "probes": len(reg.probes), "points": len(reg.points),
+                             "replacements": len(reg.replacements)}
     assert len(reg.aliases) >= 60 and len(reg.probes) == 31
     assert reg.aliases["AHWW0CS9"] == "AHWWCS09"          # GFL's own pair (2026-10-22)
     assert {"AHWWCO01", "AHWWCS1A"} <= reg.new_wells
@@ -339,3 +340,55 @@ def test_committed_registry_has_room_under_the_caps():
     doc = _committed()
     assert size < wa._MAX_REGISTRY_BYTES * 0.25
     assert sum(len(doc[k]) for k in ("aliases", "new_wells", "probes")) < wa._MAX_ENTRIES * 0.25
+
+
+# --- replacements (2026-11-28) ----------------------------------------------
+
+def _with_replacement(old="AHWW207R", new="AHW207R2"):
+    doc = _mini()
+    doc["replacements"] = [{"id": old, "replaced_by": new, "source": "redrill", "ruled": "2026-11-28"}]
+    doc["counts"]["replacements"] = 1
+    return doc
+
+
+def test_committed_registry_records_the_207_redrill():
+    reg = wa.load_registry()
+    assert reg.replacements["AHWW207R"] == "AHW207R2"
+    assert "AHWW207R" not in reg.aliases            # a redrill is never an alias
+    assert {"AHWW207R", "AHW207R2"} <= reg.ruled_ids
+
+
+def test_replacement_is_optional_and_valid(tmp_path):
+    assert dict(wa.load_registry(_write(tmp_path, _mini())).replacements) == {}
+    wa.clear_cache()                                 # same path, new content
+    reg = wa.load_registry(_write(tmp_path, _with_replacement()))
+    assert dict(reg.replacements) == {"AHWW207R": "AHW207R2"}
+    assert reg.sources["AHWW207R"] == "redrill"
+
+
+@pytest.mark.parametrize("old, new, match", [
+    ("AHWW207R", "AHWW207R", "later redrill generation"),     # same id
+    ("AHW207R2", "AHWW207R", "later redrill generation"),     # generation goes backwards
+    ("AHWW207R", "AHW208R2", "later redrill generation"),     # different well number
+    ("AHWW0CS9", "AHWWCS09", "alias key"),                    # an alias key
+    ("AHMP0002", "AHMP002R", "alias key, probe"),             # a probe
+    ("MP-207", "AHW207R2", "non-AH"),
+])
+def test_bad_replacement_raises(tmp_path, old, new, match):
+    with pytest.raises(wa.WellAliasError, match=match):
+        wa.load_registry(_write(tmp_path, _with_replacement(old, new)))
+
+
+def test_replacement_counts_must_match(tmp_path):
+    doc = _with_replacement()
+    doc["counts"]["replacements"] = 2
+    with pytest.raises(wa.WellAliasError, match="counts"):
+        wa.load_registry(_write(tmp_path, doc))
+
+
+def test_replacement_listed_twice_raises(tmp_path):
+    doc = _with_replacement()
+    doc["replacements"].append(dict(doc["replacements"][0], replaced_by="AHW207R3"))
+    doc["counts"]["replacements"] = 2
+    with pytest.raises(wa.WellAliasError, match="twice"):
+        wa.load_registry(_write(tmp_path, doc))
