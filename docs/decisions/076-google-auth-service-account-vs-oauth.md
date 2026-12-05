@@ -28,8 +28,8 @@ the rule everywhere.
    folder) as Editor.** No OAuth consent, no token refresh, no browser login. This is
    what `drive_client.sheets_service()` already does here.
 2. **One service account per system, never shared keys.** The monitor keeps its own
-   (CI identity; key in a GitHub secret). The private workspace gets its own
-   (`lotext-sheets`), with its key kept outside every repo. A key is never committed,
+   (CI identity; key in a GitHub secret). The private workspace has its own
+   (in a separate Google Cloud project, created 2026-09-21), with its key kept outside every repo. A key is never committed,
    printed, or copied between systems.
 3. **Creating or uploading files in Trisha's Drive: OAuth-as-user, narrowest scope,
    only where a service account cannot work** (it has 0 bytes of quota). In this repo
