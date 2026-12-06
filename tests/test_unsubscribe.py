@@ -22,7 +22,7 @@ from egle_doc_parser import ParsedDoc
 
 _ENV_VARS = (
     "UNSUBSCRIBED_EMAILS", "MONITOR_OWNER_EMAILS", "ALERT_RECIPIENTS_EXTRA",
-    "DIGEST_RECIPIENTS_EXTRA", "GFL_AIR_WATCH_RECIPIENTS_EXTRA",
+    "DIGEST_RECIPIENTS_EXTRA", "DIGEST_RECIPIENTS_SIGNUPS", "GFL_AIR_WATCH_RECIPIENTS_EXTRA",
     "SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "SMTP_FROM", "SMTP_PORT",
 )
 
@@ -168,6 +168,28 @@ def test_unsubscribe_footer_omits_postal_when_unset():
     assert ALLY in footer                              # this recipient's address
     assert POSTAL not in footer                        # none configured
     assert "\n\n\n" not in footer                      # no blank line left behind
+
+
+def test_footer_reason_says_signed_up_only_for_signup_list(monkeypatch):
+    # ADR 077: a sign-up (DIGEST_RECIPIENTS_SIGNUPS, matched case-insensitively)
+    # is told they signed up; a hand-added address keeps the "added" line.
+    monkeypatch.setenv("DIGEST_RECIPIENTS_SIGNUPS", "Neighbor@Example.org")
+    cfg = {"unsubscribe": dict(ARMED["unsubscribe"],
+                               receiving_reason="added by hand",
+                               receiving_reason_signup="you signed up")}
+    assert "you signed up" in ea.unsubscribe_footer(cfg, MAILTO, "", "neighbor@example.org")
+    assert "added by hand" in ea.unsubscribe_footer(cfg, MAILTO, "", ALLY)
+    import digest_render
+    body = "<html><body>x" + digest_render.FOOTER_SLOT + "</body></html>"
+    assert "you signed up" in ea._with_html_footer(body, cfg, MAILTO, "", "neighbor@example.org")
+    assert "added by hand" in ea._with_html_footer(body, cfg, MAILTO, "", ALLY)
+
+
+def test_footer_reason_defaults_when_signup_env_unset(monkeypatch):
+    monkeypatch.delenv("DIGEST_RECIPIENTS_SIGNUPS", raising=False)
+    footer = ea.unsubscribe_footer(ARMED, MAILTO, "", ALLY)
+    assert "was added to the Arbor Hills Monitor alert list" in footer
+    assert "signed up" not in footer
 
 
 # --------------------------------------------------------------------------- #

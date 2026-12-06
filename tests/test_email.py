@@ -121,6 +121,30 @@ def test_send_digest_adds_digest_recipients_extra_on_top_of_the_full_list(monkey
     assert sent == [["base@x.com", "commissioner@washtenaw.org"]]
 
 
+def test_send_digest_adds_signups_after_extra_and_dedups(monkeypatch):
+    # ADR 077: two private supplements, hand-added (EXTRA) then sign-ups
+    # (SIGNUPS), merged in that order and de-duplicated across all three.
+    monkeypatch.delenv("ALERT_RECIPIENTS_EXTRA", raising=False)
+    monkeypatch.setenv("DIGEST_RECIPIENTS_EXTRA", "commissioner@washtenaw.org")
+    monkeypatch.setenv("DIGEST_RECIPIENTS_SIGNUPS", "neighbor@example.org; base@x.com, commissioner@washtenaw.org")
+    sent = []
+    monkeypatch.setattr(ea, "send_email",
+                        lambda subj, body, c, recipients=None, **kw: sent.append(recipients))
+    ea.send_digest([], _DIGEST_CFG)
+    assert sent == [["base@x.com", "commissioner@washtenaw.org", "neighbor@example.org"]]
+
+
+def test_send_digest_without_signups_env_is_unchanged(monkeypatch):
+    monkeypatch.delenv("ALERT_RECIPIENTS_EXTRA", raising=False)
+    monkeypatch.delenv("DIGEST_RECIPIENTS_EXTRA", raising=False)
+    monkeypatch.delenv("DIGEST_RECIPIENTS_SIGNUPS", raising=False)
+    sent = []
+    monkeypatch.setattr(ea, "send_email",
+                        lambda subj, body, c, recipients=None, **kw: sent.append(recipients))
+    ea.send_digest([], _DIGEST_CFG)
+    assert sent == [["base@x.com"]]
+
+
 # --- format_digest_body: urgent recap section (added 2026-08-21) ------------
 
 
