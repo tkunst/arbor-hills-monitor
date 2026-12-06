@@ -218,4 +218,5 @@ def test_new_pages_exclude_urls_and_one_per_title():
                                 "sites": [{"key": "m", "sitemap": "https://a.example/sitemap.xml"}]}}
     pages, base = sp.find_new_pages(cfg, {"m": []}, get=get)
     assert [p["title"] for p in pages] == ["Public Records", "Video Y"]
+    assert pages[0]["url"] == "https://a.example/pr/"
     assert len(base["m"]) == 4  # excluded pages still enter the baseline

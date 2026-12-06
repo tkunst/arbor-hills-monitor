@@ -120,6 +120,8 @@ def one_per_title(pages: list[dict]) -> list[dict]:
     list it once (Trisha, 2026-12-06)."""
     seen, out = set(), []
     for p in pages:
+        # A numbered list page (".../page-48.html") links to its first page.
+        p = {**p, "url": re.sub(r"/page-\d+\.html$", "/", p["url"])}
         k = (p["site"], p["title"])
         if k not in seen:
             seen.add(k)
