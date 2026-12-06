@@ -99,16 +99,32 @@ def find_new_pages(cfg: dict, baseline: dict, get=_get) -> tuple[list[dict], dic
             print(f"[site_pages] {key} sitemap unavailable: {type(e).__name__}")
             current[key] = None
     new, new_base = diff_sites(current, baseline or {})
+    skip = {str(u).strip() for u in block.get("exclude_urls") or []}
     pages = []
     for s in sites:
         for url in new.get(s.get("key"), []):
+            if url in skip:
+                continue
             try:
                 title, desc = parse_heading(get(url))
             except Exception as e:  # noqa: BLE001
                 print(f"[site_pages] page unavailable: {type(e).__name__}")
                 title, desc = "", ""
             pages.append({"site": s["key"], "url": url, "title": title or url, "desc": desc})
-    return pages, new_base
+    return one_per_title(pages), new_base
+
+
+def one_per_title(pages: list[dict]) -> list[dict]:
+    """Keep only the first page with a given (site, heading): the public-records
+    list adds numbered pages that all share one heading, and the digest should
+    list it once (Trisha, 2026-12-06)."""
+    seen, out = set(), []
+    for p in pages:
+        k = (p["site"], p["title"])
+        if k not in seen:
+            seen.add(k)
+            out.append(p)
+    return out
 
 
 def site_labels(cfg: dict) -> dict:
