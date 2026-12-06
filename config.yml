@@ -97,6 +97,11 @@ digest_promos:
 # main heading and meta description. First run only saves a baseline.
 digest_new_pages:
   enabled: true
+  # Never listed in the "New at" box (Trisha 2026-12-06: three of the 2022-event videos).
+  exclude_urls:
+    - "https://arborhillsmonitor.org/2022-event/video/churned-ground/"
+    - "https://arborhillsmonitor.org/2022-event/video/hot-well-site/"
+    - "https://arborhillsmonitor.org/2022-event/video/wellhead-venting/"
   sites:
     - key: monitor
       label: "arborhillsmonitor.org"

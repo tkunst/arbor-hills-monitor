@@ -205,3 +205,17 @@ def test_digest_promos_render_one_featured_box_each_and_dedupe():
     assert html.count("Featured") == 2 and "Resident&#x27;s views." in html
     text = dr.render_text([], None, promos=promos, labels=labels)
     assert "FEATURED:" in text and "https://p.example/x.html" in text
+
+
+def test_new_pages_exclude_urls_and_one_per_title():
+    import site_pages as sp
+    sm = "<urlset><url><loc>https://a.example/pr/page-2.html</loc></url><url><loc>https://a.example/pr/page-3.html</loc></url><url><loc>https://a.example/v/x/</loc></url><url><loc>https://a.example/v/y/</loc></url></urlset>"
+    pages_html = {"https://a.example/pr/page-2.html": "<h1>Public Records</h1>",
+                  "https://a.example/pr/page-3.html": "<h1>Public Records</h1>",
+                  "https://a.example/v/x/": "<h1>Video X</h1>", "https://a.example/v/y/": "<h1>Video Y</h1>"}
+    get = lambda u: sm if u.endswith("sitemap.xml") else pages_html[u]
+    cfg = {"digest_new_pages": {"enabled": True, "exclude_urls": ["https://a.example/v/x/"],
+                                "sites": [{"key": "m", "sitemap": "https://a.example/sitemap.xml"}]}}
+    pages, base = sp.find_new_pages(cfg, {"m": []}, get=get)
+    assert [p["title"] for p in pages] == ["Public Records", "Video Y"]
+    assert len(base["m"]) == 4  # excluded pages still enter the baseline
