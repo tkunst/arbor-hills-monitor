@@ -52,10 +52,12 @@ def build_digest_preview(state: dict, cfg: dict, recipient: str, new_pages: list
     send_date = next_sunday(today)
     labels = site_pages.site_labels(cfg)
     announcement = ea.active_digest_announcement(cfg, today=send_date)
+    promos = ea.active_digest_promos(cfg, today=send_date)
+    new_pages = ea.without_promoted(new_pages, promos)
     text = ea.format_digest_body(items, recap, announcement=announcement, send_date=send_date,
-                                 new_pages=new_pages, labels=labels)
+                                 new_pages=new_pages, labels=labels, promos=promos)
     html = digest_render.render_html(items, recap, announcement=announcement, send_date=send_date,
-                                     new_pages=new_pages, labels=labels)
+                                     new_pages=new_pages, labels=labels, promos=promos)
     mailto, postal = ea._unsubscribe_settings(cfg)
     is_owner = (ea._norm_email(recipient) in ea.load_owner_emails(cfg)
                 or ea._email_domain(recipient) in ea.load_owner_domains(cfg))

@@ -138,10 +138,20 @@ def _long_date(d: date) -> str:
 
 def render_text(items: list[dict], urgent_recap: list[dict] | None = None,
                 announcement: str = "", send_date: date | None = None,
-                new_pages: list[dict] | None = None, labels: dict | None = None) -> str:
+                new_pages: list[dict] | None = None, labels: dict | None = None,
+                promos: list[dict] | None = None) -> str:
     lines: list[str] = []
     if announcement:
         lines += ["ANNOUNCEMENT:", *[f"  {ln}" if ln else "" for ln in announcement.strip().splitlines()], ""]
+    if promos:
+        lines.append("FEATURED:")
+        for site, pages in _pages_by_site(promos, labels):
+            host, disclosure = (labels or {}).get(site, (site, ""))
+            lines.append(f"  {host}" + (f" ({disclosure})" if disclosure else ""))
+            for p in pages:
+                lines += [f"  - {p['title']}", *([f"      {p['desc']}"] if p.get("desc") else []),
+                          f"      {p['url']}"]
+        lines.append("")
     if new_pages:
         lines.append("NEW AT ARBOR HILLS MONITOR:")
         for site, pages in _pages_by_site(new_pages, labels):
@@ -266,6 +276,24 @@ def _announcement_box(announcement: str, new_pages=None, labels=None) -> str:
 </td></tr>"""
 
 
+def _promo_boxes(promos, labels=None) -> str:
+    """One "Featured" box per promo (config `digest_promos`), same look as the
+    announcement box; a policy-site promo carries that site's disclosure."""
+    out = ""
+    for p in promos or []:
+        out += f"""
+<tr><td style="padding:22px 28px 4px 28px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+    <td width="4" bgcolor="{MON_LINK}" style="background:{MON_LINK};width:4px;font-size:1px;line-height:1px;">&nbsp;</td>
+    <td bgcolor="{ADV_TINT}" style="background:{ADV_TINT};padding:12px 16px 14px 16px;">
+      {_series_label("Featured")}
+      {_new_pages_html([p], labels)}
+    </td>
+  </tr></table>
+</td></tr>"""
+    return out
+
+
 def _date_cell(m: dict) -> str:
     dd = digest_date(m)
     try:
@@ -330,9 +358,10 @@ def _preheader(text: str) -> str:
 
 
 def _page(items, urgent_recap, announcement, send_date, shown_sections,
-          new_pages=None, labels=None) -> str:
+          new_pages=None, labels=None, promos=None) -> str:
     counts = count_line(items, urgent_recap)
     rows = _masthead(e(counts) + ".", send_date)
+    rows += _promo_boxes(promos, labels)
     rows += _announcement_box(announcement, new_pages, labels)
     for key, label, its, hidden in shown_sections:
         rows += _section(key, label, its, hidden)
@@ -358,20 +387,20 @@ def _page(items, urgent_recap, announcement, send_date, shown_sections,
 def render_html(items: list[dict], urgent_recap: list[dict] | None = None,
                 announcement: str = "", send_date: date | None = None,
                 budget: int = HTML_BUDGET_BYTES, new_pages: list[dict] | None = None,
-                labels: dict | None = None) -> str:
+                labels: dict | None = None, promos: list[dict] | None = None) -> str:
     """The HTML body, with FOOTER_SLOT where the per-recipient footer goes.
     Trims the oldest rows (routine, then notable, then deadlines and notices,
     then correspondence; never the urgent recap) to stay under `budget` bytes,
     so Gmail never clips off the footer."""
     secs = [[k, label, list(its), 0] for k, label, its in sections(items, urgent_recap)]
-    out = _page(items, urgent_recap, announcement, send_date, secs, new_pages, labels)
+    out = _page(items, urgent_recap, announcement, send_date, secs, new_pages, labels, promos)
     for key in ("routine", "notable", "deadlines", "correspondence"):
         sec = next((s for s in secs if s[0] == key), None)
         while sec and sec[2] and len(out.encode("utf-8")) > budget:
             drop = max(1, len(sec[2]) // 4)
             sec[2] = sec[2][:-drop]          # newest first, so the oldest go
             sec[3] += drop
-            out = _page(items, urgent_recap, announcement, send_date, secs, new_pages, labels)
+            out = _page(items, urgent_recap, announcement, send_date, secs, new_pages, labels, promos)
     return out
 
 

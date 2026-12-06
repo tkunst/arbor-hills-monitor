@@ -384,7 +384,7 @@ from digest_render import digest_date  # noqa: E402,F401  (re-exported for calle
 
 def format_digest_body(items: list[dict], urgent_recap: list[dict] | None = None,
                        announcement: str = "", send_date=None, new_pages=None,
-                       labels=None) -> str:
+                       labels=None, promos=None) -> str:
     """The digest's PLAIN-TEXT body. items / urgent_recap: [{parsed, metadata,
     link}]; recap metadata also carries 'urgent_sent_at'. Rendered by
     digest_render.render_text, which holds the section rules (layout B,
@@ -397,7 +397,8 @@ def format_digest_body(items: list[dict], urgent_recap: list[dict] | None = None
     got the same-day [URGENT] email, so for them this is the first sighting."""
     import digest_render
     return digest_render.render_text(items, urgent_recap, announcement=announcement,
-                                     send_date=send_date, new_pages=new_pages, labels=labels)
+                                     send_date=send_date, new_pages=new_pages, labels=labels,
+                                     promos=promos)
 
 
 # ---------------------------------------------------------------------------
@@ -970,10 +971,13 @@ def send_digest(items: list[dict], cfg: dict, urgent_recap: list[dict] | None = 
     send_date = _detroit_today()
     import site_pages
     labels = site_pages.site_labels(cfg)
+    promos = active_digest_promos(cfg, today=send_date)
+    new_pages = without_promoted(new_pages, promos)
     body = format_digest_body(items, urgent_recap, announcement=announcement, send_date=send_date,
-                              new_pages=new_pages, labels=labels)
+                              new_pages=new_pages, labels=labels, promos=promos)
     html_body = digest_render.render_html(items, urgent_recap, announcement=announcement,
-                                          send_date=send_date, new_pages=new_pages, labels=labels)
+                                          send_date=send_date, new_pages=new_pages, labels=labels,
+                                          promos=promos)
     return send_email(subject, body, cfg, recipients=recipients, html=html_body,
                       footer_show_address=False)
 
@@ -1013,6 +1017,41 @@ def active_digest_announcement(cfg: dict, today=None) -> str:
         except Exception:  # noqa: BLE001 — tz data missing: fall back to UTC date
             today = _dt.datetime.utcnow().date()
     return text if today <= until_d else ""
+
+
+def active_digest_promos(cfg: dict, today=None) -> list[dict]:
+    """config.yml `digest_promos: {until, items: [{site, url, title, desc}]}`:
+    pages Trisha wants featured, one box each, at the top of the Sunday digest.
+    Same `until` rule as the announcement (inclusive Detroit date; missing,
+    malformed or past = none). Items without a url or title are skipped."""
+    import datetime as _dt
+    block = cfg.get("digest_promos") or {}
+    if not isinstance(block, dict):
+        return []
+    try:
+        until_d = _dt.date.fromisoformat(str(block.get("until") or "").strip())
+    except ValueError:
+        return []
+    if today is None:
+        today = _detroit_today()
+    if today > until_d:
+        return []
+    out = []
+    for it in block.get("items") or []:
+        if not isinstance(it, dict):
+            continue
+        url, title = str(it.get("url") or "").strip(), str(it.get("title") or "").strip()
+        if url and title:
+            out.append({"site": str(it.get("site") or "").strip(), "url": url, "title": title,
+                        "desc": str(it.get("desc") or "").strip()})
+    return out
+
+
+def without_promoted(new_pages, promos) -> list:
+    """New-page list minus any page already featured (fragment ignored), so a
+    promoted page is never listed twice."""
+    seen = {p["url"].split("#")[0] for p in promos or []}
+    return [p for p in new_pages or [] if p["url"].split("#")[0] not in seen]
 
 
 def send_upcoming(upcoming_block: str, cfg: dict) -> None:

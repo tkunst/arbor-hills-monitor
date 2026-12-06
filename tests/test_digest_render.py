@@ -185,3 +185,23 @@ def test_partial_hand_curated_dates_render_like_full_ones():
     html = dr.render_html([month, year])
     assert 'width:56px;">Sep<br>2016</td>' in html
     assert 'width:56px;">2016</td>' in html
+
+
+def test_digest_promos_render_one_featured_box_each_and_dedupe():
+    import email_alerts as ea
+    cfg = {"digest_promos": {"until": "2026-12-06", "items": [
+        {"site": "monitor", "url": "https://a.example/fc/#item-1", "title": "Fact check", "desc": "D1"},
+        {"site": "policy", "url": "https://p.example/x.html", "title": "Policy X", "desc": "D2"},
+        {"site": "policy", "url": "", "title": "no url, skipped"}]}}
+    promos = ea.active_digest_promos(cfg, today=date(2026, 12, 6))
+    assert [p["title"] for p in promos] == ["Fact check", "Policy X"]
+    assert ea.active_digest_promos(cfg, today=date(2026, 12, 7)) == []
+    assert ea.active_digest_promos({"digest_promos": {"until": "bad", "items": []}}) == []
+    new = [{"site": "monitor", "url": "https://a.example/fc/", "title": "FC", "desc": ""},
+           {"site": "monitor", "url": "https://a.example/new/", "title": "New", "desc": ""}]
+    assert [p["title"] for p in ea.without_promoted(new, promos)] == ["New"]
+    labels = {"monitor": ("a.example", ""), "policy": ("p.example", "Resident's views.")}
+    html = dr.render_html([], None, send_date=date(2026, 12, 6), promos=promos, labels=labels)
+    assert html.count("Featured") == 2 and "Resident&#x27;s views." in html
+    text = dr.render_text([], None, promos=promos, labels=labels)
+    assert "FEATURED:" in text and "https://p.example/x.html" in text
