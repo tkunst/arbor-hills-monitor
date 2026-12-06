@@ -80,10 +80,6 @@ digest_announcement:
 digest_promos:
   until: "2026-12-06"
   items:
-    - site: monitor
-      url: "https://arborhillsmonitor.org/fact-check-2026-11-18-mmpc/#item-1"
-      title: "Fact check: November 18 MMPC meeting"
-      desc: "Twelve statements made at the November 18, 2026 Washtenaw County MMPC meeting, by GFL, EGLE and the Arbor Hills Monitor, checked against the public record: the Attorney General's letter, EGLE inspections, EGLE's landfill report and GFL's own filings."
     - site: policy
       url: "https://policy.arborhillsmonitor.org/first-responder-methane-alerts.html"
       title: "The Fire Chief Should Know When the Inspector Knows"
@@ -97,6 +93,11 @@ digest_promos:
       url: "https://policy.arborhillsmonitor.org/handouts/2026-11-18-mmpc/egle-monitoring-traffic-light-2026-11-13.pdf"
       title: "What EGLE monitors at Arbor Hills Landfill, and what it shows"
       desc: "A one-page traffic-light summary of each thing EGLE monitors at the landfill (underground methane, methane at the fence line, gas collection, PFAS, hot gas wells and more) and what the records show under GFL. Handout given to MMPC members on November 18. PDF, 1 page, as of Nov. 15, 2026."
+    # Trisha 2026-12-06 00:58: the fact check sits between the two handouts above/below.
+    - site: monitor
+      url: "https://arborhillsmonitor.org/fact-check-2026-11-18-mmpc/#item-1"
+      title: "Fact check: November 18 MMPC meeting"
+      desc: "Twelve statements made at the November 18, 2026 Washtenaw County MMPC meeting, by GFL, EGLE and the Arbor Hills Monitor, checked against the public record: the Attorney General's letter, EGLE inspections, EGLE's landfill report and GFL's own filings."
     - site: policy
       url: "https://policy.arborhillsmonitor.org/handouts/2026-11-18-mmpc/arbor-hills-north-parcel-footprint-maps-2026-11-17.pdf"
       title: "How big could a landfill north of Six Mile Road get?"
