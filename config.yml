@@ -92,6 +92,19 @@ digest_promos:
       url: "https://policy.arborhillsmonitor.org/explosive-gas-beside-arbor-hills.html"
       title: "Explosive Gas Beside Arbor Hills, and No One Told the Neighbors"
       desc: "Methane at the Arbor Hills Landfill's boundary probes has topped the explosive limit for years. The record of what the operator and EGLE did, and who was told, from 2019 to November 2026."
+    # Trisha 2026-12-06 00:30: three of the printed Nov. 18 MMPC handouts (PDFs on the policy site).
+    - site: policy
+      url: "https://policy.arborhillsmonitor.org/handouts/2026-11-18-mmpc/egle-monitoring-traffic-light-2026-11-13.pdf"
+      title: "What EGLE monitors at Arbor Hills Landfill, and what it shows"
+      desc: "A one-page traffic-light summary of each thing EGLE monitors at the landfill (underground methane, methane at the fence line, gas collection, PFAS, hot gas wells and more) and what the records show under GFL. Handout given to MMPC members on November 18. PDF, 1 page, as of Nov. 15, 2026."
+    - site: policy
+      url: "https://policy.arborhillsmonitor.org/handouts/2026-11-18-mmpc/arbor-hills-north-parcel-footprint-maps-2026-11-17.pdf"
+      title: "How big could a landfill north of Six Mile Road get?"
+      desc: "Maps of GFL's current proposal for the north parcel and four larger footprints the state and county setbacks would allow, with and without closing Six Mile Road, plus an appendix on whether the 400-foot stream setback can be reduced. Handout given to MMPC members on November 18. PDF, 8 pages."
+    - site: policy
+      url: "https://policy.arborhillsmonitor.org/handouts/2026-11-18-mmpc/ag-letter-no-violation-notices-2026-11-06.pdf"
+      title: "EGLE tracks noncompliance through monitoring, not violation notices"
+      desc: "A one-page summary of the Michigan Attorney General's office letter of November 6, 2026: EGLE knows Arbor Hills has not complied with Paragraph 5.12 of the consent judgment, tracks that through monitoring results, and has not assessed stipulated penalties. Handout given to MMPC members on November 18. PDF, 1 page."
 # Sunday digest "New at Arbor Hills Monitor" box (site_pages.py): lists pages
 # new to either site's sitemap since the last digest that went out, each by its
 # main heading and meta description. First run only saves a baseline.
