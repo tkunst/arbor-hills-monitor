@@ -12,6 +12,7 @@ and are kept permanently as the public record.
 |---|---|---|
 | Alert and Sunday digest recipients (name, e-mail address, and for some digest recipients a telephone number) | Private configuration file and encrypted GitHub settings | While you are a recipient. Removed when you unsubscribe or ask us to remove you. |
 | "Do not send" list (contact information of anyone who unsubscribed) | Private configuration file and encrypted GitHub settings | Kept indefinitely, so that we never send to you again. |
+| Sign-up form responses (e-mail address; whether you asked for the Sunday digest or to volunteer; what you could help with; city or township; the page or link you signed up from) | The project's Google Form and its private response spreadsheet (Google account owned by the project); digest sign-ups are also copied to encrypted GitHub settings | While you are a digest recipient or volunteer. Removed from the digest list when you unsubscribe; the form response is deleted when you ask us to. |
 | E-mail you send us (feedback, questions, privacy requests) | Gmail | Kept as long as needed to respond and to keep a record of what was asked and answered. You can ask us to delete it, unless we need to keep it for a reason below. |
 | Correction requests | Gmail and the public Corrections log | The request is kept as a record. The Corrections log shows what was corrected, not who asked. |
 | Privacy requests (access, correction, deletion) and our responses | Gmail | At least 2 years after the request is closed, as a record that we handled it. |
