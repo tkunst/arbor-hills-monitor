@@ -73,6 +73,25 @@ digest_announcement:
     Arbor Hills Monitor just launched an interactive landfill capacity tool:
     https://policy.arborhillsmonitor.org/capacity/
     Let us know if you have questions! corrections@arborhillsmonitor.org
+# Featured pages at the TOP of the Sunday digest, one "Featured" box each
+# (email_alerts.active_digest_promos). Shown through `until` (inclusive, Detroit
+# date), then dropped. A featured page is left out of the "New at" box.
+# Trisha 2026-12-05: three methane pieces for the 12/6 digest.
+digest_promos:
+  until: "2026-12-06"
+  items:
+    - site: monitor
+      url: "https://arborhillsmonitor.org/fact-check-2026-11-18-mmpc/#item-1"
+      title: "Fact check: November 18 MMPC meeting"
+      desc: "Twelve statements made at the November 18, 2026 Washtenaw County MMPC meeting, by GFL, EGLE and the Arbor Hills Monitor, checked against the public record: the Attorney General's letter, EGLE inspections, EGLE's landfill report and GFL's own filings."
+    - site: policy
+      url: "https://policy.arborhillsmonitor.org/first-responder-methane-alerts.html"
+      title: "The Fire Chief Should Know When the Inspector Knows"
+      desc: "A one-page proposal: send landfill methane readings above the Lower Explosive Limit to the local fire department automatically, the way hospitals already share patient alerts."
+    - site: policy
+      url: "https://policy.arborhillsmonitor.org/explosive-gas-beside-arbor-hills.html"
+      title: "Explosive Gas Beside Arbor Hills, and No One Told the Neighbors"
+      desc: "Methane at the Arbor Hills Landfill's boundary probes has topped the explosive limit for years. The record of what the operator and EGLE did, and who was told, from 2019 to November 2026."
 # Sunday digest "New at Arbor Hills Monitor" box (site_pages.py): lists pages
 # new to either site's sitemap since the last digest that went out, each by its
 # main heading and meta description. First run only saves a baseline.
