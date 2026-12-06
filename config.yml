@@ -2661,9 +2661,12 @@ unsubscribe:
   # Clear sender identity printed in the footer (neutral, per the data-layer
   # posture — this is the monitor, not any advocacy org).
   sender_identity: "Arbor Hills Monitor"
-  # Why the recipient is getting the email (footer line). Recipients are added
-  # manually (there is no signup form), so this says "added," not "subscribed."
+  # Why the recipient is getting the email (footer line), for addresses Trisha
+  # added by hand (config lists + the *_EXTRA secrets): "added," not "subscribed."
   receiving_reason: "You are receiving this because your address was added to the Arbor Hills Monitor alert list."
+  # The same line for addresses that ASKED for the Sunday digest through the
+  # sign-up form on the sites (the DIGEST_RECIPIENTS_SIGNUPS secret; ADR 077).
+  receiving_reason_signup: "You are receiving this because you signed up for Arbor Hills Monitor updates at arborhillsmonitor.org."
   # Trisha's OWN addresses — never suppressed, never held, never footered. The
   # non-sensitive catch-all lives here (it is already public in alert_recipients);
   # PRIVATE addresses (proton / gmail) go in the MONITOR_OWNER_EMAILS *secret*,

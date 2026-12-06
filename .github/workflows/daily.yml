@@ -68,6 +68,9 @@ jobs:
           SMTP_FROM: ${{ secrets.SMTP_FROM }}
           ALERT_RECIPIENTS_EXTRA: ${{ secrets.ALERT_RECIPIENTS_EXTRA }}
           DIGEST_RECIPIENTS_EXTRA: ${{ secrets.DIGEST_RECIPIENTS_EXTRA }}
+          # Sunday-digest sign-ups from the form on the sites (ADR 077); kept
+          # apart from the hand-added EXTRA list. Filled by Trisha's weekly pass.
+          DIGEST_RECIPIENTS_SIGNUPS: ${{ secrets.DIGEST_RECIPIENTS_SIGNUPS }}
           # CAN-SPAM unsubscribe (ADR 040): the shared suppression list + the
           # never-suppressible owner list, honored at email_alerts.send_email.
           UNSUBSCRIBED_EMAILS: ${{ secrets.UNSUBSCRIBED_EMAILS }}
@@ -107,6 +110,9 @@ jobs:
           SMTP_FROM: ${{ secrets.SMTP_FROM }}
           ALERT_RECIPIENTS_EXTRA: ${{ secrets.ALERT_RECIPIENTS_EXTRA }}
           DIGEST_RECIPIENTS_EXTRA: ${{ secrets.DIGEST_RECIPIENTS_EXTRA }}
+          # Sunday-digest sign-ups from the form on the sites (ADR 077); kept
+          # apart from the hand-added EXTRA list. Filled by Trisha's weekly pass.
+          DIGEST_RECIPIENTS_SIGNUPS: ${{ secrets.DIGEST_RECIPIENTS_SIGNUPS }}
           # CAN-SPAM unsubscribe (ADR 040): the shared suppression list + the
           # never-suppressible owner list, honored at email_alerts.send_email.
           UNSUBSCRIBED_EMAILS: ${{ secrets.UNSUBSCRIBED_EMAILS }}

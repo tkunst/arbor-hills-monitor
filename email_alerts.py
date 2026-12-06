@@ -553,12 +553,32 @@ def build_list_unsubscribe(mailto: str, recipient: str) -> str:
     return f"<mailto:{addr}?subject={subj}&body={body}>"
 
 
-def _footer_parts(cfg: dict) -> tuple[str, str]:
+SIGNUP_ENV = "DIGEST_RECIPIENTS_SIGNUPS"
+
+
+def load_signup_emails() -> set:
+    """Addresses that ASKED for the Sunday digest through the sign-up form
+    (ADR 077): the DIGEST_RECIPIENTS_SIGNUPS secret, normalized. Kept apart from
+    DIGEST_RECIPIENTS_EXTRA (addresses Trisha added by hand) so the two lists
+    can be told apart at a glance and the footer can say "you signed up" to the
+    people who did. Read at call time so tests can monkeypatch the env."""
+    return {n for n in (_norm_email(a) for a in _split_env_emails(SIGNUP_ENV)) if n}
+
+
+def _footer_parts(cfg: dict, recipient: str | None = None) -> tuple[str, str]:
+    """Sender identity + the "why you are receiving this" line. A recipient on
+    the sign-up list gets `unsubscribe.receiving_reason_signup` (they asked);
+    everyone else gets `unsubscribe.receiving_reason` (added by hand)."""
     u = cfg.get("unsubscribe") or {}
     sender = (u.get("sender_identity") or "Arbor Hills Monitor").strip()
-    reason = (u.get("receiving_reason")
-              or "You are receiving this because your address was added to the "
-                 "Arbor Hills Monitor alert list.").strip()
+    if recipient and _norm_email(recipient) in load_signup_emails():
+        reason = (u.get("receiving_reason_signup")
+                  or "You are receiving this because you signed up for Arbor Hills "
+                     "Monitor updates at arborhillsmonitor.org.").strip()
+    else:
+        reason = (u.get("receiving_reason")
+                  or "You are receiving this because your address was added to the "
+                     "Arbor Hills Monitor alert list.").strip()
     return sender, reason
 
 
@@ -573,7 +593,7 @@ def unsubscribe_footer(cfg: dict, mailto: str, postal: str, recipient: str,
     show_address=False drops "(this address: ...)": the Sunday digest omits it
     (Trisha, 2026-11-26, "confusing and unnecessary"); the List-Unsubscribe
     header's mailto body still carries the exact address for triage."""
-    sender, reason = _footer_parts(cfg)
+    sender, reason = _footer_parts(cfg, recipient)
     postal_line = f"{postal}\n" if postal else ""
     this_address = f" (this address: {recipient})" if show_address else ""
     return (
@@ -612,11 +632,13 @@ def redact_smtp_error(e: BaseException) -> str:
     return " / ".join(parts)
 
 
-def _with_html_footer(html_body: str, cfg: dict, mailto: str, postal: str) -> str:
+def _with_html_footer(html_body: str, cfg: dict, mailto: str, postal: str,
+                      recipient: str | None = None) -> str:
     """Put the non-owner unsubscribe footer (ADR 040) into the HTML body's
-    footer slot, or before </body> when the body has no slot."""
+    footer slot, or before </body> when the body has no slot. `recipient`
+    picks the signed-up vs added-by-hand reason line (ADR 077)."""
     import digest_render
-    sender, reason = _footer_parts(cfg)
+    sender, reason = _footer_parts(cfg, recipient)
     row = digest_render.footer_html(reason, mailto, sender, postal)
     if digest_render.FOOTER_SLOT in html_body:
         return html_body.replace(digest_render.FOOTER_SLOT, row, 1)
@@ -742,7 +764,7 @@ def send_email(subject: str, body: str, cfg: dict, recipients: list | None = Non
                         out_body = body + unsubscribe_footer(cfg, mailto, postal, recipient,
                                                              show_address=footer_show_address)
                         if html is not None:
-                            out_html = _with_html_footer(html, cfg, mailto, postal)
+                            out_html = _with_html_footer(html, cfg, mailto, postal, recipient)
                         add_unsub_header = True
                     elif owners:
                         # We can positively tell this is a third party AND there is no
@@ -917,12 +939,16 @@ def send_digest(items: list[dict], cfg: dict, urgent_recap: list[dict] | None = 
                 new_pages: list[dict] | None = None) -> bool:
     """The weekly digest goes to resolve_recipients(cfg) PLUS anyone in
     DIGEST_RECIPIENTS_EXTRA (comma/semicolon-separated env, private — not
-    committed to this PUBLIC repo's config.yml). This is a DIGEST-ONLY
-    supplement: send_urgent_alert() above does not read this env, so adding
+    committed to this PUBLIC repo's config.yml) PLUS anyone in
+    DIGEST_RECIPIENTS_SIGNUPS (same format; ADR 077). Both are DIGEST-ONLY
+    supplements: send_urgent_alert() above does not read them, so adding
     someone here gets them the Sunday roundup without also putting them on the
-    same-day [URGENT] send. Added 2026-08-21, Trisha's direction, to bring
-    Washtenaw commissioners onto the digest ahead of adding them to urgent/
-    methane-perimeter alerts later — see SUSPENSE.md for the follow-up dates.
+    same-day [URGENT] send. EXTRA = addresses Trisha added by hand (added
+    2026-08-21 to bring Washtenaw commissioners onto the digest — see
+    SUSPENSE.md for the follow-up dates). SIGNUPS = addresses that asked for
+    the digest through the sign-up form on the sites (added 2026-12-05; filled
+    by Trisha's weekly pass from the form's response Sheet). Two secrets so the
+    two groups stay distinguishable; their footers differ (see _footer_parts).
 
     urgent_recap: items already sent as their own same-day [URGENT] email,
     recapped here under their own labeled section. Kept out of the subject
@@ -939,6 +965,7 @@ def send_digest(items: list[dict], cfg: dict, urgent_recap: list[dict] | None = 
     # em-dash became a colon (design system: no em-dashes in public text).
     subject = f"Arbor Hills N2688 digest: {len(items)} new document(s)"
     recipients = merge_extra_recipients(resolve_recipients(cfg), "DIGEST_RECIPIENTS_EXTRA")
+    recipients = merge_extra_recipients(recipients, SIGNUP_ENV)
     announcement = active_digest_announcement(cfg)
     send_date = _detroit_today()
     import site_pages

@@ -58,7 +58,9 @@ encouragement to comment lives on the advocacy site, not here.
      trends from here without reprocessing.
 5. **Alerts** (SMTP): urgent → same-day email; procedural + everything else →
    weekly Sunday digest. Recipients in `config.yml` (edit the list, no code
-   change).
+   change), plus two private digest-only secrets: `DIGEST_RECIPIENTS_EXTRA`
+   (addresses added by hand) and `DIGEST_RECIPIENTS_SIGNUPS` (people who asked
+   through the sign-up form; ADR 077).
 6. **PFAS page-watch** (daily, optional — `pfas.enabled: true`): a content-hash
    watch on EGLE's PFAS-investigation page for Arbor Hills (prose EGLE edits in
    place — no feed to parse). Emails a diff when the page's `<main>` content

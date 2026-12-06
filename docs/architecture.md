@@ -384,7 +384,7 @@ behavior, update its entry here in the same PR.
   through, so activation is folder → secret → flag (see `config.yml`).
   RIDE, PDF rendering, and `wds_archiver`/`gfl_feed_snapshot` are out of
   scope by ruling.
-- `email_alerts.py` — SMTP urgent alerts + weekly digest; urgency is pure.
+- `email_alerts.py` — SMTP urgent alerts + weekly digest; urgency is pure. Digest audience = config `alert_recipients` + `DIGEST_RECIPIENTS_EXTRA` (hand-added) + `DIGEST_RECIPIENTS_SIGNUPS` (asked via the sign-up form; footer says "you signed up"; ADR 077).
   **ADR 065** added `is_correspondence_letter` (EGLE's own letterhead marker
   plus a substantive-signal phrase, both pure/unit-tested): a doc already
   flagged `title_was_generic` that reads as a real EGLE approval/extension/
