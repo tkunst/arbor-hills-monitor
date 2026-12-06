@@ -64,7 +64,12 @@ def build_digest_preview(state: dict, cfg: dict, recipient: str, new_pages: list
     if mailto and is_owner:
         text += ea.unsubscribe_footer(cfg, mailto, postal, recipient, show_address=False)
         html = ea._with_html_footer(html, cfg, mailto, postal)
-    subject = f"[TEST] Arbor Hills N2688 digest: {len(items)} new document(s)"
+    # Worded differently from the real digest subject on purpose: Gmail threads
+    # by subject, and on 12/6/2026 it filed the real digest under the earlier
+    # "[TEST] Arbor Hills N2688 digest" previews, so the real one looked like a test.
+    when = f"{send_date:%a} {send_date:%b} {send_date.day}"
+    subject = (f"[TEST] Digest preview for {when}, not sent to subscribers: "
+               f"{len(items)} new document(s)")
     return subject, text, html
 
 

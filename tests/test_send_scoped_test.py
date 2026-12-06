@@ -33,7 +33,7 @@ def test_next_sunday():
 
 def test_preview_for_owner_shows_subscriber_footer_once():
     subj, text, html = sst.build_digest_preview(STATE, CFG, "owner@x.org", [], date(2026, 11, 26))
-    assert subj == "[TEST] Arbor Hills N2688 digest: 1 new document(s)"
+    assert subj == "[TEST] Digest preview for Sun Nov 29, not sent to subscribers: 1 new document(s)"
     assert text.count("To unsubscribe") == 1 and html.count("To unsubscribe") == 1
     assert "Sunday, November 29, 2026" in text
     assert "R9" not in text and "R9" not in html
@@ -66,4 +66,6 @@ def test_digest_mode_is_read_only_and_sends_to_exactly_one(monkeypatch):
     monkeypatch.setattr(ea, "send_email", lambda subj, body, cfg, recipients=None, **k: sent.append(
         (subj, recipients, k.get("html") is not None)) or True)
     assert sst.run() == 0
-    assert sent == [("[TEST] Arbor Hills N2688 digest: 1 new document(s)", ["owner@x.org"], True)]
+    assert len(sent) == 1 and sent[0][1:] == (["owner@x.org"], True)
+    assert sent[0][0].startswith("[TEST] Digest preview for ")
+    assert "Arbor Hills N2688 digest" not in sent[0][0]  # never threads with the real digest
