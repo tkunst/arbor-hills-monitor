@@ -1218,6 +1218,14 @@ civicclerk_watch:
       - "92 acre"
       - "Six Mile"
       - "Eggermont"
+      # Trisha 2026-12-08: catch the draft MMP's release for public comment and its
+      # hearing notice (MCL 324.11574(1)(g)-(i): 60+ day comment period, hearing
+      # noticed 30+ days ahead). Phrases, not "Materials Management Plan", which is on
+      # every MMPC agenda.
+      - "public comment period"
+      - "public hearing"
+      - "release for public comment"
+      - "draft MMP"
   groups:
     # MMPC — the Materials Management Planning Committee (category 72). AUTO-DISCOVER
     # mode (Trisha 2026-09-04): the county DOES add MMPC meetings mid-year — 2025 ran
