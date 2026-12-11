@@ -1966,7 +1966,7 @@ def test_the_workflow_never_receives_the_public_sheet_id_is_notify_only_and_pins
     from config_loader import load_config
     cfg = load_config()["govqa"]
     assert cfg["enabled"] is True and cfg["download_attachments"] is False    # activated 2026-09-28, notify-only
-    assert cfg["recipients"] == ["arbor-hills@trishakunst.com"]
+    assert cfg["recipients"] == ["trisha@arborhillsmonitor.org"]
     assert (ROOT / "requirements.txt").read_text().lower().count("playwright") == 0     # optional, installed by the workflow only
     assert "secrets.GDRIVE_FOLDER_ID" in wf                                            # passed for the staging guard only
     other = {n for n in re.findall(r"GOAUTH_[A-Z_]*FOLDER_ID", "".join(p.read_text() for p in (ROOT / ".github" / "workflows").glob("*.yml")))}

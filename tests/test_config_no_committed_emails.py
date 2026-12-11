@@ -14,7 +14,7 @@ EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 # Every address intentionally committed to config.yml, and why it's safe to be
 # public. Anything else found in config.yml fails this test.
 ALLOWED_EMAILS_IN_CONFIG = {
-    "arbor-hills@trishakunst.com",  # Trisha's own catch-all -- the monitor owner
+    "trisha@arborhillsmonitor.org",  # Trisha's own monitor address (Cloudflare Email Routing -> Gmail) -- the monitor owner; replaced arbor-hills@trishakunst.com 2026-12-10
     "unsubscribe@trishakunst.com",  # ADR 040: the CAN-SPAM opt-out mailbox, printed in every unsubscribe footer -- meant to be public
     "corrections@arborhillsmonitor.org",  # the public corrections inbox already printed on site/corrections/; used in the 11/15 digest_announcement (Trisha 2026-11-14)
 }

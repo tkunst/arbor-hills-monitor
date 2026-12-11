@@ -682,7 +682,7 @@ woi:
 # redrills/prefix/zero-pad drift; `since` ignores re-printed history rows.
 well_watch:
   recipients:
-    - arbor-hills@trishakunst.com        # Trisha only
+    - trisha@arborhillsmonitor.org        # Trisha only
   wells:
     - label: "AHW263R5 (Cell 1D, north; SSO-tagged)"
       pattern: '^AHW{1,2}0*263R\d*$'
@@ -842,7 +842,7 @@ wds:
       name: "Pine Tree Acres (WM, Macomb)"
       collections: [applications, annual]
       recipients:                   # Trisha only (new-stream precedent)
-        - arbor-hills@trishakunst.com
+        - trisha@arborhillsmonitor.org
 
 # --- MMPC minutes reminder — RETIRED 2026-07-12 (ADR 013) ---
 # The old `mmpc:` block (2nd-Wednesday meeting-date math + a "minutes likely
@@ -1074,7 +1074,7 @@ gfl_air:
   # email_alerts.merge_extra_recipients) instead of being committed here — the 5
   # county commissioners join this list ~2026-09-17.
   watch_alert_recipients:
-    - arbor-hills@trishakunst.com          # Trisha
+    - trisha@arborhillsmonitor.org          # Trisha
   # Sentinel / no-data values in the feed (ambiguous no-data vs off-scale-high).
   # Excluded from the measured series; surfaced as anomalies. ADR 014 RECOMMENDS
   # treating them as alert-worthy (fail-safe — don't infer 'benign' when the
@@ -1180,7 +1180,7 @@ gfl_feed_snapshot:
 civicclerk_watch:
   enabled: true
   recipients:
-    - arbor-hills@trishakunst.com          # Trisha only (not the advocacy list)
+    - trisha@arborhillsmonitor.org          # Trisha only (not the advocacy list)
   # KEYWORD SCAN (ADR 036, added 2026-09-03) — closes the county-side gap: a GFL
   # plan-amendment, siting application, MMP consistency-determination, or "Good
   # Neighbor Plan" agenda item can be agendized on a CivicClerk meeting with
@@ -1335,7 +1335,7 @@ ridgewood:
   # emailed about a format hiccup. Leave review_recipients empty/unset to send
   # review-tier alerts to the full list too.
   review_recipients:
-    - arbor-hills@trishakunst.com          # Trisha only (not the advocacy list)
+    - trisha@arborhillsmonitor.org          # Trisha only (not the advocacy list)
   # Monthly RE-VERIFICATION pass + committed provenance manifest (ADR 066, added
   # 2026-10-12; ridgewood_reverify.py). OFF BY DEFAULT. Stream G above archives a
   # month's report ONCE and never looks at it again; this re-downloads EVERY listed
@@ -1396,7 +1396,7 @@ rop:
   # (especially reaching public comment) is a substantive signal for the whole
   # distribution list, not an operational/format concern.
   # recipients:
-  #   - arbor-hills@trishakunst.com
+  #   - trisha@arborhillsmonitor.org
 
 # --- EGLE MMD Open Data watch (Stream I, ADR 018) ---
 # Daily snapshot-diff on EGLE Materials Management Division's KEYLESS ArcGIS
@@ -1423,7 +1423,7 @@ mmd:
   # brand-new stream). Delete/comment this block to send to the full
   # alert_recipients list once the alert copy has been seen in the wild.
   recipients:
-    - arbor-hills@trishakunst.com
+    - trisha@arborhillsmonitor.org
 
 # --- EGLE RIDE / Part 201 + UST status watch (Stream J, ADR 019) ---
 # Daily snapshot-diff on EGLE's KEYLESS RRDOpenData ArcGIS registry
@@ -1461,7 +1461,7 @@ ride:
   # a brand-new stream). Delete/comment this block to send to the full
   # alert_recipients list once the alert copy has been seen in the wild.
   recipients:
-    - arbor-hills@trishakunst.com
+    - trisha@arborhillsmonitor.org
 
 # --- EGLE RIDE anonymous DOCUMENT listing watch (Stream T, ADR 061) ---
 # RRD (Remediation and Redevelopment Division) is the one EGLE division the
@@ -1494,7 +1494,7 @@ ride_docs:
   max_file_mb: 250             # larger files are recorded as mirror-skipped (some reach 216 MB)
   stale_alert_after_skips: 3   # ONE liveness alert after this many consecutive skipped (unreadable) runs
   recipients:                  # Trisha only; EMPTY = display-only (rows, no email)
-    - arbor-hills@trishakunst.com
+    - trisha@arborhillsmonitor.org
 
 # --- nSITE site registry (ADR 022) ---
 # Canonical identity (srn/name/id) for every nSITE site this monitor knows
@@ -1587,7 +1587,7 @@ nsite_submissions:
   # for a brand-new alert stream). Delete/comment this block to send to the
   # full alert_recipients list once the alert copy has been seen in the wild.
   recipients:
-    - arbor-hills@trishakunst.com
+    - trisha@arborhillsmonitor.org
   tiers:
     # --- daily (6) ---
     RA: daily
@@ -1666,7 +1666,7 @@ nsite_violations:
   # block to send to the full alert_recipients list once the alert copy has
   # been seen in the wild.
   recipients:
-    - arbor-hills@trishakunst.com
+    - trisha@arborhillsmonitor.org
   # ROLLBACK LEVER for one named residual (ADR 023): `comments`
   # (violViolNotifCmnts) is free text carrying the permit/condition citation.
   # It ships INCLUDED in the diff because it holds the violation's substance,
@@ -1766,7 +1766,7 @@ nsite_compliance_actions:
   # comment this block to send to the full alert_recipients list once the alert
   # copy has been seen in the wild.
   recipients:
-    - arbor-hills@trishakunst.com
+    - trisha@arborhillsmonitor.org
   # ROLLBACK LEVER, inherited from ADR 023 for parity — but UNLIKE Violations
   # there is no known volatile field to point it at (all six CA fields are
   # controlled vocabularies or a reference number, none free text). It ships
@@ -1862,7 +1862,7 @@ nsite_evaluations:
   # alert stream). Delete/comment this block to send to the full
   # alert_recipients list once the alert copy has been seen in the wild.
   recipients:
-    - arbor-hills@trishakunst.com
+    - trisha@arborhillsmonitor.org
   # ROLLBACK LEVER, inherited from ADR 023/028 for parity — `eval_num` can
   # NEVER be excluded regardless of what is listed here (see diff_fields() in
   # nsite_evaluations_watcher.py): it is the diff KEY, not a display headline.
@@ -1970,7 +1970,7 @@ nsite_permits:
   # a brand-new alert stream). Delete/comment this block to send to the full
   # alert_recipients list once the alert copy has been seen in the wild.
   recipients:
-    - arbor-hills@trishakunst.com
+    - trisha@arborhillsmonitor.org
   # ROLLBACK LEVER, inherited from ADR 029 for parity — `prmt_num` can NEVER
   # be excluded regardless of what is listed here (see diff_fields() in
   # nsite_permits_watcher.py): it is the diff KEY, not a display headline. No
@@ -2080,7 +2080,7 @@ nsite_complaints:
   # to the full alert_recipients list once the alert copy has been seen in
   # the wild.
   recipients:
-    - arbor-hills@trishakunst.com
+    - trisha@arborhillsmonitor.org
   # How many of the most-recently-received complaints the SNAPSHOT keeps —
   # NEVER diffed to name a specific complaint as new (see ADR 031's residual
   # risks: three review rounds each found a different way a windowed diff
@@ -2186,7 +2186,7 @@ nsite_public_notices:
   # send to the full alert_recipients list once the alert copy has been seen
   # in the wild.
   recipients:
-    - arbor-hills@trishakunst.com
+    - trisha@arborhillsmonitor.org
   # Suppress the EMAIL (never the durable Sheet row above it) when EVERY
   # notice in a given change reads as a ROP renewal comment window by
   # keyword match on its `comments` text — see
@@ -2341,7 +2341,7 @@ gfl_info_site:
   # PUBLIC repo. EMPTY (both unset) ⇒ DISPLAY-ONLY: durable rows, NO email — it
   # never falls back to the coalition alert_recipients list (fail-safe).
   recipients:
-    - arbor-hills@trishakunst.com          # Trisha only (operator-narrative watch, not the advocacy list)
+    - trisha@arborhillsmonitor.org          # Trisha only (operator-narrative watch, not the advocacy list)
 
 # --- Public Water Supply PFAS sampling watch (Stream R, ADR 042, added 2026-09-12) ---
 # OFF BY DEFAULT. A daily snapshot-diff watch on EGLE's Public Water Supply PFAS
@@ -2387,7 +2387,7 @@ pfas_pws:
   # precedent for a brand-new stream). Delete/comment this block to send to the
   # full alert_recipients list once the alert copy has been seen in the wild.
   recipients:
-    - arbor-hills@trishakunst.com
+    - trisha@arborhillsmonitor.org
 
 # --- EGLE GovQA public FOIA archive watch (Stream U, ADR 059) ---
 # EGLE answers other people's FOIA requests — the operator's law firm, neighbors,
@@ -2445,7 +2445,7 @@ govqa:
   csv_folder_env: GOAUTH_GOVQA_CSV_FOLDER_ID
   held_folder_envs: []         # env names of Drive folders (read by the service account) whose files are "already held" by MD5; e.g. [GOAUTH_ARCHIVE_FOLDER_ID]
   recipients:                  # Trisha only; EMPTY = display-only (rows, no email)
-    - arbor-hills@trishakunst.com
+    - trisha@arborhillsmonitor.org
 
 # --- Alerts ---
 # Add/remove addresses by editing this list — no code change needed.
@@ -2458,7 +2458,7 @@ govqa:
 # public config never brands the monitor as that org's. Same reasoning as the
 # BOC-distribution question — see the Lotext strategy doc.
 alert_recipients:
-  - arbor-hills@trishakunst.com          # alerts go to Trisha (Cloudflare catch-all → Gmail)
+  - trisha@arborhillsmonitor.org          # alerts go to Trisha (Cloudflare catch-all → Gmail)
   # NOTE: additional recipients (e.g. Roland Hwang) are kept PRIVATE via the
   # ALERT_RECIPIENTS_EXTRA secret, not committed here — see email_alerts.merge_extra_recipients()
   # and tests/test_config_no_committed_emails.py. (Hwang moved out 2026-09-17, privacy pass.)
@@ -2515,7 +2515,7 @@ mpart:
   max_shrink_fraction: 0.5
   accept_shrink_after_skips: 2
   recipients:                     # Trisha only; EMPTY = display-only (rows, no email)
-    - arbor-hills@trishakunst.com
+    - trisha@arborhillsmonitor.org
 
 # --- Weekly digest "Upcoming Activities" section (ADR 027) ---
 # The Sunday digest's calendar section is sourced from a SEPARATE, PRIVATE Sheet
@@ -2532,7 +2532,7 @@ mpart:
 # is set. See upcoming.py + docs/decisions/027.
 upcoming:
   recipients:
-    - arbor-hills@trishakunst.com        # Trisha only while testing (widen here later)
+    - trisha@arborhillsmonitor.org        # Trisha only while testing (widen here later)
 
 # Urgent triggers -> same-day email. Procedural items -> weekly digest as action
 # items. Everything else -> weekly Sunday digest.
@@ -2718,7 +2718,7 @@ unsubscribe:
   # PRIVATE addresses (proton / gmail) go in the MONITOR_OWNER_EMAILS *secret*,
   # not here. List EVERY owner address that appears on ANY recipient list.
   owner_addresses:
-    - arbor-hills@trishakunst.com
+    - trisha@arborhillsmonitor.org
   # Whole domains that are Trisha's — ANY address at them is treated as an owner
   # (never suppressed, held, or footered). @trishakunst.com is a Cloudflare
   # catch-all that forwards to her, so every alias at it is hers; listing the
@@ -2727,6 +2727,7 @@ unsubscribe:
   # yahoo) go in the MONITOR_OWNER_EMAILS secret instead.
   owner_domains:
     - trishakunst.com
+    - arborhillsmonitor.org   # trisha@/corrections@/foia@/feedback@ all route to Trisha (Cloudflare Email Routing); added 2026-12-10
   # NOTE: the SUPPRESSION LIST is intentionally NOT here — opted-out third-party
   # addresses are PII and this repo + the case-file Sheet are PUBLIC. They live in
   # the UNSUBSCRIBED_EMAILS secret (comma/semicolon list), read at send time.
@@ -2742,7 +2743,7 @@ egle_newsroom:
   enabled: true
   listing_url: "https://www.michigan.gov/egle/newsroom"
   recipients:
-    - arbor-hills@trishakunst.com          # Trisha (scoped; never the shared list)
+    - trisha@arborhillsmonitor.org          # Trisha (scoped; never the shared list)
   gap_min_items: 4    # all listed items new => "you may have missed some" email
   keywords:
     # Alert on any hit (title or body).
@@ -2778,7 +2779,7 @@ egle_county_plans:
   counties: [Macomb]
   stale_alert_after_days: 3
   recipients:
-    - arbor-hills@trishakunst.com          # Trisha (scoped; never the shared list)
+    - trisha@arborhillsmonitor.org          # Trisha (scoped; never the shared list)
 
 # Full-text search over the Mirror PDFs on the public records page (ADR 062
 # addendum, 2026-11-02). Shipped OFF; activated 2026-11-02 (Trisha). scripts/build_fulltext_cache.py fills the text cache incrementally

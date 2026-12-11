@@ -1302,7 +1302,7 @@ def test_workflow_never_receives_the_public_sheet_id():
 def test_shipped_config_recipients_are_scoped_and_program_default_is_ride_sites():
     from config_loader import load_config
     cfg = load_config()
-    assert cfg["ride_docs"]["recipients"] == ["arbor-hills@trishakunst.com"]
+    assert cfg["ride_docs"]["recipients"] == ["trisha@arborhillsmonitor.org"]
     assert rdw._program_nums(cfg) == [str(s) for s in cfg["ride"]["site_ids"]]
 
 
