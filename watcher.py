@@ -554,9 +554,25 @@ def run() -> int:
             except Exception as pe:  # noqa: BLE001
                 print(f"[watcher] new-pages step skipped: {type(pe).__name__}")
                 new_pages, site_baseline = [], None
+            # Public comment periods open today, listed first under "Deadlines
+            # and notices" (Trisha 2026-12-13). Read from the committed Public
+            # Comment Periods page's state block (public-comment.yml keeps it
+            # current); CORE facilities only (ADR 064). Best-effort.
+            comment_periods = []
+            try:
+                import public_comment_feed as pcf
+                core = [f["srn"] for f in cfg.get("facilities", [])
+                        if f.get("scope") != "related"]
+                page = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                    "site", "public-comment", "index.html")
+                with open(page, encoding="utf-8") as fh:
+                    comment_periods = pcf.open_for_digest(fh.read(), today.isoformat(), core)
+            except Exception as ce:  # noqa: BLE001
+                print(f"[watcher] comment-periods step skipped: {type(ce).__name__}")
             try:
                 digest_sent = ea.send_digest(items, cfg, urgent_recap=recap_items,
-                                             new_pages=new_pages)
+                                             new_pages=new_pages,
+                                             comment_periods=comment_periods)
             except Exception as de:
                 # Record it for the owner weekly email, then fail the run as
                 # before (the queue is kept and retried next Sunday).

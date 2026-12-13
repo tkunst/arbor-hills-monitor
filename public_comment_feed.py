@@ -174,6 +174,28 @@ def sort_open(entries: list[dict]) -> list[dict]:
                                           _parse_iso(e.get("closes", "")) or date.max))
 
 
+def open_for_digest(html_text: str, today: str, srns) -> list[dict]:
+    """Comment periods open on `today` (ISO, the digest's Detroit send date), for
+    the Sunday digest's "Deadlines and notices" section. Read from the committed
+    page's embedded state block (no fetch, no secrets). The page's `closed` flag
+    was set when the page was last built, so the deadline is re-checked here: a
+    period is open if it closes on or after `today`; an undated period is kept
+    (the page shows it as open). Only facilities in `srns` (the CORE facilities,
+    ADR 064: a related/neighbor site never reaches the digest). Soonest deadline
+    first, undated last (sort_open)."""
+    today_d = _parse_iso(today)
+    srns = set(srns or ())
+    out = []
+    for rec in parse_state_block(html_text).values():
+        if rec.get("closed") or rec.get("srn") not in srns:
+            continue
+        end_d = _parse_iso(rec.get("closes", ""))
+        if today_d is not None and end_d is not None and end_d < today_d:
+            continue
+        out.append(rec)
+    return sort_open(out)
+
+
 def sort_closed(entries: list[dict]) -> list[dict]:
     """Closed periods, most recently closed first."""
     return sorted(entries, key=lambda e: _parse_iso(e.get("closes", "")) or date.min,

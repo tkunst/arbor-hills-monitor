@@ -220,3 +220,62 @@ def test_new_pages_exclude_urls_and_one_per_title():
     assert [p["title"] for p in pages] == ["Public Records", "Video Y"]
     assert pages[0]["url"] == "https://a.example/pr/"
     assert len(base["m"]) == 4  # excluded pages still enter the baseline
+
+
+# --- Open public comment periods, first under "Deadlines and notices" -------
+# (Trisha 2026-12-13)
+
+_ROP = {"key": "notice:1", "facility": "Arbor Hills Landfill, Inc.", "srn": "N2688",
+        "what": "Air Renewable Operating Permit (ROP) renewal", "opened": "2026-11-30",
+        "closes": "2026-12-30", "link": "https://mienviro.michigan.gov/x", "closed": False}
+
+
+def test_comment_periods_come_first_in_deadlines_and_are_not_documents():
+    proc = _it("Slides", doc_type="procedural", severity="notable", document_date="2026-12-09")
+    rows = dr.comment_period_items([_ROP])
+    secs = dict((k, its) for k, _l, its in dr.sections([proc], [], rows))
+    assert secs["deadlines"][0]["kind"] == "comment_period"
+    assert secs["deadlines"][1] is proc
+    line = dr.count_line([proc], [], comment_periods=rows)
+    assert line.startswith("1 new document ·") and "2 deadlines and notices" in line
+
+
+def test_comment_period_row_wording_and_dates():
+    rows = dr.comment_period_items([_ROP])
+    text = dr.render_text([], [], comment_periods=rows)
+    # No documents and no recap: the quiet-week line, unchanged.
+    assert "No new Arbor Hills" in text
+    proc = _it("Slides", doc_type="procedural", severity="notable")
+    text = dr.render_text([proc], [], comment_periods=rows)
+    assert ("comments close 2026-12-30  Air Renewable Operating Permit (ROP) renewal: "
+            "Arbor Hills Landfill, Inc. (N2688)") in text
+    assert ("Opportunity for public comment: Arbor Hills Landfill, Inc. (N2688). "
+            "Comments close December 30, 2026.") in text
+    assert "public comment period · opened November 30, 2026" in text
+    html = dr.render_html([proc], [], comment_periods=rows)
+    assert "Closes<br>Dec 30<br>2026" in html
+    assert "—" not in text and "—" not in html
+
+
+def test_comment_periods_are_never_trimmed():
+    rows = dr.comment_period_items([_ROP])
+    many = [_it(f"Doc {i}", doc_type="procedural", kdp="x" * 400) for i in range(200)]
+    html = dr.render_html(many, [], budget=20_000, comment_periods=rows)
+    assert "Opportunity for public comment" in html
+    assert "more, listed in the plain-text version" in html
+
+
+def test_open_for_digest_filters_closed_past_and_related():
+    import public_comment_feed as pcf
+    recs = [
+        _ROP,
+        dict(_ROP, key="notice:2", closes="2026-12-12"),               # deadline passed
+        dict(_ROP, key="notice:3", closed=True),                       # page says closed
+        dict(_ROP, key="notice:4", srn="COLDR", facility="Coldwater"), # not a core site
+        dict(_ROP, key="notice:5", closes="2026-12-20"),               # sooner
+        dict(_ROP, key="rop:6", closes=""),                            # undated stays, last
+    ]
+    page = pcf.render_state_block(recs)
+    got = pcf.open_for_digest(page, "2026-12-13", ["N2688"])
+    assert [r["key"] for r in got] == ["notice:5", "notice:1", "rop:6"]
+    assert pcf.open_for_digest(page, "2026-12-13", []) == []

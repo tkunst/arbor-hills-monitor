@@ -384,7 +384,7 @@ from digest_render import digest_date  # noqa: E402,F401  (re-exported for calle
 
 def format_digest_body(items: list[dict], urgent_recap: list[dict] | None = None,
                        announcement: str = "", send_date=None, new_pages=None,
-                       labels=None, promos=None) -> str:
+                       labels=None, promos=None, comment_periods=None) -> str:
     """The digest's PLAIN-TEXT body. items / urgent_recap: [{parsed, metadata,
     link}]; recap metadata also carries 'urgent_sent_at'. Rendered by
     digest_render.render_text, which holds the section rules (layout B,
@@ -398,7 +398,7 @@ def format_digest_body(items: list[dict], urgent_recap: list[dict] | None = None
     import digest_render
     return digest_render.render_text(items, urgent_recap, announcement=announcement,
                                      send_date=send_date, new_pages=new_pages, labels=labels,
-                                     promos=promos)
+                                     promos=promos, comment_periods=comment_periods)
 
 
 # ---------------------------------------------------------------------------
@@ -937,7 +937,8 @@ def route_hand_curated_urgent_or_digest(
 
 
 def send_digest(items: list[dict], cfg: dict, urgent_recap: list[dict] | None = None,
-                new_pages: list[dict] | None = None) -> bool:
+                new_pages: list[dict] | None = None,
+                comment_periods: list[dict] | None = None) -> bool:
     """The weekly digest goes to resolve_recipients(cfg) PLUS anyone in
     DIGEST_RECIPIENTS_EXTRA (comma/semicolon-separated env, private — not
     committed to this PUBLIC repo's config.yml) PLUS anyone in
@@ -958,6 +959,9 @@ def send_digest(items: list[dict], cfg: dict, urgent_recap: list[dict] | None = 
 
     Sent as plain text plus HTML (digest_render, layout B, 2026-11-26).
     new_pages: site_pages.find_new_pages() output, shown in the top box.
+    comment_periods: public comment periods open on the send date
+    (public_comment_feed.open_for_digest records), listed first under
+    "Deadlines and notices". Not documents, so not in the subject's count.
 
     Returns send_email's result (False = nothing handed to SMTP), so the
     watcher can record a skipped digest for the owner weekly email."""
@@ -973,11 +977,13 @@ def send_digest(items: list[dict], cfg: dict, urgent_recap: list[dict] | None = 
     labels = site_pages.site_labels(cfg)
     promos = active_digest_promos(cfg, today=send_date)
     new_pages = without_promoted(new_pages, promos)
+    rows = digest_render.comment_period_items(comment_periods)
     body = format_digest_body(items, urgent_recap, announcement=announcement, send_date=send_date,
-                              new_pages=new_pages, labels=labels, promos=promos)
+                              new_pages=new_pages, labels=labels, promos=promos,
+                              comment_periods=rows)
     html_body = digest_render.render_html(items, urgent_recap, announcement=announcement,
                                           send_date=send_date, new_pages=new_pages, labels=labels,
-                                          promos=promos)
+                                          promos=promos, comment_periods=rows)
     return send_email(subject, body, cfg, recipients=recipients, html=html_body,
                       footer_show_address=False)
 
