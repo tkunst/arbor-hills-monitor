@@ -969,6 +969,9 @@ def send_digest(items: list[dict], cfg: dict, urgent_recap: list[dict] | None = 
     # Prefix kept exactly ("Arbor Hills N2688 digest") for inbox filters; the
     # em-dash became a colon (design system: no em-dashes in public text).
     subject = f"Arbor Hills N2688 digest: {len(items)} new document(s)"
+    if not items and not urgent_recap and comment_periods:
+        # A week whose only item is an open comment period (Trisha 2026-12-13).
+        subject = f"Arbor Hills N2688 digest: {len(comment_periods)} open public comment period(s)"
     recipients = merge_extra_recipients(resolve_recipients(cfg), "DIGEST_RECIPIENTS_EXTRA")
     recipients = merge_extra_recipients(recipients, SIGNUP_ENV)
     announcement = active_digest_announcement(cfg)

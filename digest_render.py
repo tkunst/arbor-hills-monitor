@@ -209,7 +209,7 @@ def render_text(items: list[dict], urgent_recap: list[dict] | None = None,
                 lines += [f"  - {p['title']}", *([f"      {p['desc']}"] if p.get("desc") else []),
                           f"      {p['url']}"]
         lines.append("")
-    if not items and not urgent_recap:
+    if not items and not urgent_recap and not comment_periods:
         return "\n".join(lines + ["No new Arbor Hills (N2688) documents this period."])
     head = "Arbor Hills Monitor weekly digest"
     if send_date:

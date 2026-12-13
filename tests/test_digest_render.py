@@ -242,9 +242,6 @@ def test_comment_periods_come_first_in_deadlines_and_are_not_documents():
 
 def test_comment_period_row_wording_and_dates():
     rows = dr.comment_period_items([_ROP])
-    text = dr.render_text([], [], comment_periods=rows)
-    # No documents and no recap: the quiet-week line, unchanged.
-    assert "No new Arbor Hills" in text
     proc = _it("Slides", doc_type="procedural", severity="notable")
     text = dr.render_text([proc], [], comment_periods=rows)
     assert ("comments close 2026-12-30  Air Renewable Operating Permit (ROP) renewal: "
@@ -279,3 +276,15 @@ def test_open_for_digest_filters_closed_past_and_related():
     got = pcf.open_for_digest(page, "2026-12-13", ["N2688"])
     assert [r["key"] for r in got] == ["notice:5", "notice:1", "rop:6"]
     assert pcf.open_for_digest(page, "2026-12-13", []) == []
+
+
+def test_comment_period_only_digest_renders_and_gets_its_own_subject(monkeypatch):
+    rows = dr.comment_period_items([_ROP])
+    text = dr.render_text([], [], comment_periods=rows)
+    assert "No new Arbor Hills" not in text
+    assert "Opportunity for public comment: Arbor Hills Landfill, Inc. (N2688)" in text
+    sent = {}
+    monkeypatch.setattr(ea, "send_email", lambda subject, body, cfg, **kw: sent.update(subject=subject) or True)
+    monkeypatch.setattr(ea, "resolve_recipients", lambda cfg: ["a@example.org"])
+    ea.send_digest([], {"digest_new_pages": {"enabled": False}}, urgent_recap=[], comment_periods=[_ROP])
+    assert sent["subject"] == "Arbor Hills N2688 digest: 1 open public comment period(s)"
