@@ -91,8 +91,8 @@ digest_promos:
       desc: "A resident's two written public comments to the Washtenaw County Board of Commissioners for its Dec. 2, 2026 meeting: use the County's 2017 Host Community Agreement on the untreated passive vents, the missing PFAS results and subsurface heat, and get an engineering review of the draft minimum siting criteria before the committee votes."
     - site: policy
       url: "https://policy.arborhillsmonitor.org/new-landfill/"
-      title: "The proposed new landfill north of Six Mile Road: application materials"
-      desc: "Public filings, agency letters and the county presentation for GFL's proposed new landfill on GFL-owned land north of Six Mile Road in Salem Township, collected by a resident."
+      title: "The proposed new landfill north of Six Mile Road: pre-application materials"
+      desc: "Public pre-application filings, agency letters and the county presentation for GFL's proposed new landfill on GFL-owned land north of Six Mile Road in Salem Township, collected by a resident."
 # Sunday digest "New at Arbor Hills Monitor" box (site_pages.py): lists pages
 # new to either site's sitemap since the last digest that went out, each by its
 # main heading and meta description. First run only saves a baseline.
