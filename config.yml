@@ -76,36 +76,23 @@ digest_announcement:
 # Featured pages at the TOP of the Sunday digest, one "Featured" box each
 # (email_alerts.active_digest_promos). Shown through `until` (inclusive, Detroit
 # date), then dropped. A featured page is left out of the "New at" box.
-# Trisha 2026-12-05: three methane pieces for the 12/6 digest.
+# Trisha 2026-12-13: three pages for the 12/13 digest. Past promos are logged in
+# Lotext documents/arbor-hills/digest-promo-history.md (check it before repeating one).
 digest_promos:
-  until: "2026-12-06"
+  until: "2026-12-13"
   items:
     - site: policy
-      url: "https://policy.arborhillsmonitor.org/first-responder-methane-alerts.html"
-      title: "The Fire Chief Should Know When the Inspector Knows"
-      desc: "A one-page proposal: send landfill methane readings above the Lower Explosive Limit to the local fire department automatically, the way hospitals already share patient alerts."
+      url: "https://policy.arborhillsmonitor.org/public-comment-2026-12-09.html"
+      title: "Methane Across Napier Road, and a Rule to Tell the Fire Chiefs"
+      desc: "A resident's spoken public comment to the Washtenaw County Materials Management Planning Committee on Dec. 9, 2026: methane above the explosive limit in the soil across Napier Road, and a request for a rule that fire chiefs get same-day written notice."
     - site: policy
-      url: "https://policy.arborhillsmonitor.org/explosive-gas-beside-arbor-hills.html"
-      title: "Explosive Gas Beside Arbor Hills, and No One Told the Neighbors"
-      desc: "Methane at the Arbor Hills Landfill's boundary probes has topped the explosive limit for years. The record of what the operator and EGLE did, and who was told, from 2019 to November 2026."
-    # Trisha 2026-12-06 00:30: three of the printed Nov. 18 MMPC handouts (PDFs on the policy site).
+      url: "https://policy.arborhillsmonitor.org/public-comment-2026-12-02.html"
+      title: "Two Comments to the County Commissioners: Use the Host Agreement, and Review the Criteria Before the Vote"
+      desc: "A resident's two written public comments to the Washtenaw County Board of Commissioners for its Dec. 2, 2026 meeting: use the County's 2017 Host Community Agreement on the untreated passive vents, the missing PFAS results and subsurface heat, and get an engineering review of the draft minimum siting criteria before the committee votes."
     - site: policy
-      url: "https://policy.arborhillsmonitor.org/handouts/2026-11-18-mmpc/egle-monitoring-traffic-light-2026-11-13.pdf"
-      title: "What EGLE monitors at Arbor Hills Landfill, and what it shows"
-      desc: "A one-page traffic-light summary of each thing EGLE monitors at the landfill (underground methane, methane at the fence line, gas collection, PFAS, hot gas wells and more) and what the records show under GFL. Handout given to MMPC members on November 18. PDF, 1 page, as of Nov. 15, 2026."
-    # Trisha 2026-12-06 00:58: the fact check sits between the two handouts above/below.
-    - site: monitor
-      url: "https://arborhillsmonitor.org/fact-check-2026-11-18-mmpc/#item-1"
-      title: "Fact check: November 18 MMPC meeting"
-      desc: "Twelve statements made at the November 18, 2026 Washtenaw County MMPC meeting, by GFL, EGLE and the Arbor Hills Monitor, checked against the public record: the Attorney General's letter, EGLE inspections, EGLE's landfill report and GFL's own filings."
-    - site: policy
-      url: "https://policy.arborhillsmonitor.org/handouts/2026-11-18-mmpc/arbor-hills-north-parcel-footprint-maps-2026-11-17.pdf"
-      title: "How big could a landfill north of Six Mile Road get?"
-      desc: "Maps of GFL's current proposal for the north parcel and four larger footprints the state and county setbacks would allow, with and without closing Six Mile Road, plus an appendix on whether the 400-foot stream setback can be reduced. Handout given to MMPC members on November 18. PDF, 8 pages."
-    - site: policy
-      url: "https://policy.arborhillsmonitor.org/handouts/2026-11-18-mmpc/ag-letter-no-violation-notices-2026-11-06.pdf"
-      title: "EGLE tracks noncompliance through monitoring, not violation notices"
-      desc: "A one-page summary of the Michigan Attorney General's office letter of November 6, 2026: EGLE knows Arbor Hills has not complied with Paragraph 5.12 of the consent judgment, tracks that through monitoring results, and has not assessed stipulated penalties. Handout given to MMPC members on November 18. PDF, 1 page."
+      url: "https://policy.arborhillsmonitor.org/new-landfill/"
+      title: "The proposed new landfill north of Six Mile Road: application materials"
+      desc: "Public filings, agency letters and the county presentation for GFL's proposed new landfill on GFL-owned land north of Six Mile Road in Salem Township, collected by a resident."
 # Sunday digest "New at Arbor Hills Monitor" box (site_pages.py): lists pages
 # new to either site's sitemap since the last digest that went out, each by its
 # main heading and meta description. First run only saves a baseline.
