@@ -266,3 +266,19 @@ def test_site_baseline_moves_only_when_digest_sent():
     assert w._next_site_baseline(old, new, True) == new
     assert w._next_site_baseline(old, new, False) == old      # not sent: keep, list again next week
     assert w._next_site_baseline(old, None, True) == old      # step failed: keep
+
+
+# --- Comment-period-only digest (Trisha 2026-12-13) --------------------------
+
+def test_digest_due_on_documents_recap_or_open_comment_period_once_a_day():
+    import watcher
+    empty = {"pending_digest": [], "pending_urgent_recap": []}
+    period = [{"key": "notice:1", "closes": "2026-12-30"}]
+    assert not watcher._digest_due(empty, [], "2026-12-13")
+    assert watcher._digest_due(dict(empty, pending_digest=[{}]), [], "2026-12-13")
+    assert watcher._digest_due(dict(empty, pending_urgent_recap=[{}]), [], "2026-12-13")
+    assert watcher._digest_due(empty, period, "2026-12-13")
+    # Already sent today: a second run that Sunday does not repeat it...
+    assert not watcher._digest_due(dict(empty, last_digest_sent="2026-12-13"), period, "2026-12-13")
+    # ...but next Sunday it goes again while the period is still open.
+    assert watcher._digest_due(dict(empty, last_digest_sent="2026-12-13"), period, "2026-12-20")

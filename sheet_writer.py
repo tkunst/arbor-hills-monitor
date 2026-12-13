@@ -720,6 +720,10 @@ _META_DEFAULTS = {
     # pipeline's health singleton — last_activity_at, consecutive_deferrals
     # and the two once-per-episode warned markers. Written by watcher.run.
     "doc_pipeline_health": {},
+    # watcher.py: Detroit date (ISO) of the last Sunday digest that actually
+    # went out. Guards the comment-period-only digest (Trisha 2026-12-13) so a
+    # second run on the same Sunday can't send it twice. Blank until then.
+    "last_digest_sent": "",
     # egle_county_plans_watcher.py (ADR 074): days the county-plans STEP itself
     # failed (no private Sheet / its tab unreadable), kept here because those
     # failures can't be recorded on the private Sheet they're about. Holds

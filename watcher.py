@@ -124,6 +124,17 @@ def _next_site_baseline(current: dict, computed, digest_sent) -> dict:
     return computed if (digest_sent is True and computed is not None) else current
 
 
+def _digest_due(state: dict, comment_periods: list, today_iso: str) -> bool:
+    """Whether the Sunday digest goes out: new documents or urgent items to
+    recap, OR a public comment period open today (Trisha 2026-12-13). The
+    comment-period-only case sends at most once per Sunday: unlike the two
+    queues, an open period does not empty after a send, so a second run the
+    same day (a hand-started run plus a late scheduled one) would repeat it."""
+    if state.get("pending_digest") or state.get("pending_urgent_recap"):
+        return True
+    return bool(comment_periods) and state.get("last_digest_sent") != today_iso
+
+
 def _record_to_item(rec: dict) -> dict:
     parsed = SimpleNamespace(
         doc_type=rec["doc_type"],
@@ -540,9 +551,28 @@ def run() -> int:
         # (1) Document digest — the coalition email to the full alert_recipients
         # list, unchanged. Sent when there are new documents OR urgent items to
         # recap (a week with only a recapped urgent item and nothing new is not
-        # an empty digest); still no email at all on a genuinely quiet week.
+        # an empty digest), or a public comment period is open (below); still
+        # no email at all on a genuinely quiet week.
         # Each urgent item is recapped in two consecutive digests.
-        if state["pending_digest"] or state["pending_urgent_recap"]:
+        # Public comment periods open today, listed first under "Deadlines
+        # and notices" (Trisha 2026-12-13). Read from the committed Public
+        # Comment Periods page's state block (public-comment.yml keeps it
+        # current); CORE facilities only (ADR 064). Best-effort.
+        comment_periods = []
+        try:
+            import public_comment_feed as pcf
+            core = [f["srn"] for f in cfg.get("facilities", [])
+                    if f.get("scope") != "related"]
+            page = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                "site", "public-comment", "index.html")
+            with open(page, encoding="utf-8") as fh:
+                comment_periods = pcf.open_for_digest(fh.read(), today.isoformat(), core)
+        except Exception as ce:  # noqa: BLE001
+            print(f"[watcher] comment-periods step skipped: {type(ce).__name__}")
+        # Also sent when the only item is an open comment period (Trisha
+        # 2026-12-13), at most once per Sunday (last_digest_sent), since such a
+        # period is not a queue that empties after the send.
+        if _digest_due(state, comment_periods, today.isoformat()):
             items = [_record_to_item(r) for r in state["pending_digest"]]
             recap_items = [_record_to_item(r) for r in state["pending_urgent_recap"]]
             # "New at Arbor Hills Monitor": pages new to either site's sitemap
@@ -554,21 +584,6 @@ def run() -> int:
             except Exception as pe:  # noqa: BLE001
                 print(f"[watcher] new-pages step skipped: {type(pe).__name__}")
                 new_pages, site_baseline = [], None
-            # Public comment periods open today, listed first under "Deadlines
-            # and notices" (Trisha 2026-12-13). Read from the committed Public
-            # Comment Periods page's state block (public-comment.yml keeps it
-            # current); CORE facilities only (ADR 064). Best-effort.
-            comment_periods = []
-            try:
-                import public_comment_feed as pcf
-                core = [f["srn"] for f in cfg.get("facilities", [])
-                        if f.get("scope") != "related"]
-                page = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                    "site", "public-comment", "index.html")
-                with open(page, encoding="utf-8") as fh:
-                    comment_periods = pcf.open_for_digest(fh.read(), today.isoformat(), core)
-            except Exception as ce:  # noqa: BLE001
-                print(f"[watcher] comment-periods step skipped: {type(ce).__name__}")
             try:
                 digest_sent = ea.send_digest(items, cfg, urgent_recap=recap_items,
                                              new_pages=new_pages,
@@ -582,6 +597,8 @@ def run() -> int:
             if digest_sent is False:
                 on.record_send_failure(sheets, "Sunday digest", "not sent (SMTP or recipients)",
                                        {}, "", _now())
+            if digest_sent is not False:
+                state["last_digest_sent"] = today.isoformat()
             state["pending_digest"] = []
             # Urgent items stay queued for a second Sunday (two exposures);
             # like pending_digest above, a digest that was attempted but not
