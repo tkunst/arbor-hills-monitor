@@ -11,6 +11,11 @@ Rules this module holds (Arbor Hills Monitor design system, data layer):
     and enforcement, deadlines and notices, other notable, other routine.
     Each lists items newest first by digest_date() (the document's own date,
     else nSITE's Date Filed, which is printed as "filed ...").
+  * "Deadlines and notices" opens with every public comment period open on
+    the send date (comment_period_items), soonest deadline first, dated by
+    when comment closes (Trisha 2026-12-13). Factual only: the monitor lists
+    the period and links EGLE's notice, it never asks anyone to comment.
+    They are not documents: the "N new documents" count leaves them out.
   * No risk codes (R1-R10): subscribers never see the risk register.
   * The count line counts exactly what each section shows.
   * Every filer- or model-written string is HTML-escaped, and only http(s)
@@ -29,6 +34,7 @@ from __future__ import annotations
 import html as _html
 import re
 from datetime import date
+from types import SimpleNamespace
 
 FOOTER_SLOT = "<!--AHM-UNSUBSCRIBE-FOOTER-->"
 HTML_BUDGET_BYTES = 85_000
@@ -81,8 +87,46 @@ def newest_first(items: list[dict]) -> list[dict]:
     return sorted(items, key=lambda it: digest_date(it["metadata"]), reverse=True)
 
 
-def sections(items: list[dict], urgent_recap: list[dict] | None) -> list[tuple[str, str, list[dict]]]:
-    """[(key, label, items)] in display order, empty sections left out."""
+def _long_day(iso: str) -> str:
+    """'2026-12-30' -> 'December 30, 2026'; unparseable input unchanged."""
+    try:
+        d = date.fromisoformat(iso)
+    except (TypeError, ValueError):
+        return iso or ""
+    return f"{d.strftime('%B')} {d.day}, {d.year}"
+
+
+def comment_period_items(periods: list[dict] | None) -> list[dict]:
+    """Open public comment periods (public_comment_feed.open_for_digest records,
+    already sorted soonest deadline first) as digest rows. Marked
+    kind="comment_period" so the date cell, the meta line and the trim loop
+    treat them differently from documents."""
+    out = []
+    for r in periods or []:
+        facility = r.get("facility", "")
+        if r.get("srn"):
+            facility = f"{facility} ({r['srn']})"
+        closes = r.get("closes", "")
+        due = f"Comments close {_long_day(closes)}." if closes else "See the notice for the comment deadline."
+        parsed = SimpleNamespace(doc_type="public comment period", severity="",
+                                 risks=[], key_data_point=f"Opportunity for public comment: {facility}. {due}",
+                                 summary="", is_correspondence=False)
+        meta = {"document_name": f"{r.get('what') or 'EGLE public notice'}: {facility}",
+                "document_date": closes, "date_filed": "", "opened": r.get("opened", "")}
+        out.append({"parsed": parsed, "metadata": meta, "link": r.get("link", ""),
+                    "kind": "comment_period"})
+    return out
+
+
+def _is_comment(it: dict) -> bool:
+    return it.get("kind") == "comment_period"
+
+
+def sections(items: list[dict], urgent_recap: list[dict] | None,
+             comment_periods: list[dict] | None = None) -> list[tuple[str, str, list[dict]]]:
+    """[(key, label, items)] in display order, empty sections left out.
+    comment_periods: comment_period_items() rows, shown FIRST in "Deadlines and
+    notices" in the order given (soonest deadline first)."""
     recap = newest_first(list(urgent_recap or []))
     items = newest_first(list(items))
     corr = [it for it in items if getattr(it["parsed"], "is_correspondence", False)]
@@ -94,7 +138,7 @@ def sections(items: list[dict], urgent_recap: list[dict] | None) -> list[tuple[s
     out = [
         ("urgent", "Urgent items from the past two weeks", recap),
         ("correspondence", "Correspondence and enforcement", corr),
-        ("deadlines", "Deadlines and notices", proc),
+        ("deadlines", "Deadlines and notices", list(comment_periods or []) + proc),
         ("notable", "Other new documents: notable", notable),
         ("routine", "Other new documents: routine", routine),
     ]
@@ -104,11 +148,12 @@ def sections(items: list[dict], urgent_recap: list[dict] | None) -> list[tuple[s
 SECTION_NOTES = {"correspondence": "EGLE letter under a generic filing title"}
 
 
-def count_line(items: list[dict], urgent_recap: list[dict] | None, sep: str = " · ") -> str:
+def count_line(items: list[dict], urgent_recap: list[dict] | None, sep: str = " · ",
+               comment_periods: list[dict] | None = None) -> str:
     """'17 new documents · 1 urgent from the past two weeks · ...', each number
     matching the section it names. Urgent and correspondence appear only when
     present; deadlines and notable always do."""
-    by_key = {k: len(its) for k, _label, its in sections(items, urgent_recap)}
+    by_key = {k: len(its) for k, _label, its in sections(items, urgent_recap, comment_periods)}
     n = len(items)
     parts = [f"{n} new document{'' if n == 1 else 's'}"]
     if by_key.get("urgent"):
@@ -122,6 +167,9 @@ def count_line(items: list[dict], urgent_recap: list[dict] | None, sep: str = " 
 
 def _meta_bits(it: dict) -> list[str]:
     p, m = it["parsed"], it["metadata"]
+    if _is_comment(it):
+        opened = _long_day(m.get("opened", ""))
+        return ["public comment period"] + ([f"opened {opened}"] if opened else [])
     bits = [str(p.doc_type or ""), str(p.severity or "")]
     if m.get("urgent_sent_at"):
         bits.append(f"urgent alert sent {str(m['urgent_sent_at'])[:10]}")
@@ -139,7 +187,7 @@ def _long_date(d: date) -> str:
 def render_text(items: list[dict], urgent_recap: list[dict] | None = None,
                 announcement: str = "", send_date: date | None = None,
                 new_pages: list[dict] | None = None, labels: dict | None = None,
-                promos: list[dict] | None = None) -> str:
+                promos: list[dict] | None = None, comment_periods: list[dict] | None = None) -> str:
     lines: list[str] = []
     if announcement:
         lines += ["ANNOUNCEMENT:", *[f"  {ln}" if ln else "" for ln in announcement.strip().splitlines()], ""]
@@ -166,13 +214,15 @@ def render_text(items: list[dict], urgent_recap: list[dict] | None = None,
     head = "Arbor Hills Monitor weekly digest"
     if send_date:
         head += f", {_long_date(send_date)}"
-    lines += [head, count_line(items, urgent_recap) + ".", ""]
-    for key, label, its in sections(items, urgent_recap):
+    lines += [head, count_line(items, urgent_recap, comment_periods=comment_periods) + ".", ""]
+    for key, label, its in sections(items, urgent_recap, comment_periods):
         note = SECTION_NOTES.get(key)
         lines.append(f"{label.upper()} ({len(its)})" + (f": {note}" if note else ""))
         for it in its:
             m = it["metadata"]
-            lines.append(f"  - {date_label(m)}  {m.get('document_name', '')}")
+            when = (f"comments close {m['document_date']}" if _is_comment(it) and m.get("document_date")
+                    else date_label(m))
+            lines.append(f"  - {when}  {m.get('document_name', '')}")
             lines.append(f"      {' · '.join(_meta_bits(it))}")
             lines.append(f"      {it['parsed'].key_data_point}")
             lines.append(f"      {it['link']}")
@@ -294,8 +344,14 @@ def _promo_boxes(promos, labels=None) -> str:
     return out
 
 
-def _date_cell(m: dict) -> str:
+def _date_cell(m: dict, comment: bool = False) -> str:
     dd = digest_date(m)
+    if comment:
+        try:
+            d = date.fromisoformat(dd)
+        except ValueError:
+            return "Open"
+        return f"Closes<br>{d.strftime('%b')} {d.day}<br>{d.year}"
     try:
         d = date.fromisoformat(dd)
         shown = f"{d.strftime('%b')} {d.day}<br>{d.year}"
@@ -318,7 +374,7 @@ def _row(it: dict) -> str:
     meta = " &middot; ".join(e(b) for b in _meta_bits(it))
     return f"""
 <tr>
-  <td valign="top" style="padding:10px 8px 10px 28px;border-bottom:1px solid {MON_BORDER};font-family:{SANS};font-size:13px;line-height:18px;color:{MON_MUTED};white-space:nowrap;width:56px;">{_date_cell(m)}</td>
+  <td valign="top" style="padding:10px 8px 10px 28px;border-bottom:1px solid {MON_BORDER};font-family:{SANS};font-size:13px;line-height:18px;color:{MON_MUTED};white-space:nowrap;width:56px;">{_date_cell(m, _is_comment(it))}</td>
   <td valign="top" style="padding:10px 28px 10px 4px;border-bottom:1px solid {MON_BORDER};">
     {title}
     <div style="font-family:{SERIF};font-size:14px;line-height:21px;color:{MON_FG};padding-top:3px;">{e(p.key_data_point)}</div>
@@ -358,8 +414,8 @@ def _preheader(text: str) -> str:
 
 
 def _page(items, urgent_recap, announcement, send_date, shown_sections,
-          new_pages=None, labels=None, promos=None) -> str:
-    counts = count_line(items, urgent_recap)
+          new_pages=None, labels=None, promos=None, comment_periods=None) -> str:
+    counts = count_line(items, urgent_recap, comment_periods=comment_periods)
     rows = _masthead(e(counts) + ".", send_date)
     rows += _promo_boxes(promos, labels)
     rows += _announcement_box(announcement, new_pages, labels)
@@ -387,20 +443,27 @@ def _page(items, urgent_recap, announcement, send_date, shown_sections,
 def render_html(items: list[dict], urgent_recap: list[dict] | None = None,
                 announcement: str = "", send_date: date | None = None,
                 budget: int = HTML_BUDGET_BYTES, new_pages: list[dict] | None = None,
-                labels: dict | None = None, promos: list[dict] | None = None) -> str:
+                labels: dict | None = None, promos: list[dict] | None = None,
+                comment_periods: list[dict] | None = None) -> str:
     """The HTML body, with FOOTER_SLOT where the per-recipient footer goes.
     Trims the oldest rows (routine, then notable, then deadlines and notices,
-    then correspondence; never the urgent recap) to stay under `budget` bytes,
-    so Gmail never clips off the footer."""
-    secs = [[k, label, list(its), 0] for k, label, its in sections(items, urgent_recap)]
-    out = _page(items, urgent_recap, announcement, send_date, secs, new_pages, labels, promos)
+    then correspondence; never the urgent recap, never an open comment period)
+    to stay under `budget` bytes, so Gmail never clips off the footer."""
+    secs = [[k, label, list(its), 0] for k, label, its in sections(items, urgent_recap, comment_periods)]
+
+    def page():
+        return _page(items, urgent_recap, announcement, send_date, secs, new_pages, labels,
+                     promos, comment_periods)
+
+    out = page()
     for key in ("routine", "notable", "deadlines", "correspondence"):
         sec = next((s for s in secs if s[0] == key), None)
-        while sec and sec[2] and len(out.encode("utf-8")) > budget:
-            drop = max(1, len(sec[2]) // 4)
+        keep = sum(1 for it in sec[2] if _is_comment(it)) if sec else 0
+        while sec and len(sec[2]) > keep and len(out.encode("utf-8")) > budget:
+            drop = min(max(1, (len(sec[2]) - keep) // 4), len(sec[2]) - keep)
             sec[2] = sec[2][:-drop]          # newest first, so the oldest go
             sec[3] += drop
-            out = _page(items, urgent_recap, announcement, send_date, secs, new_pages, labels, promos)
+            out = page()
     return out
 
 
