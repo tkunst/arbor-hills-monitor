@@ -1,7 +1,7 @@
 # Core
 anthropic>=2.14.0          # Claude API (egle_doc_parser classification)
 PyMuPDF>=1.24            # fitz — PDF text-layer detection (needs_ocr vs has_text)
-ocrmypdf>=17.14.2           # adds a searchable text layer in place (--skip-text)
+ocrmypdf>=17.15.1           # adds a searchable text layer in place (--skip-text)
 PyYAML>=6.0.4              # config.yml
 # egle_doc_parser.py imports pydantic.BaseModel directly (structured LLM output).
 # Was previously only arriving transitively (via anthropic and ocrmypdf's own
@@ -11,7 +11,7 @@ pydantic>=2.14.4
 
 # Google Drive + Sheets (service-account auth; no local mount)
 google-api-python-client>=2.202.0
-google-auth>=2.63.1
+google-auth>=2.63.3
 # OAuth-as-user flow for the durable PDF archive (archiver.py / oauth_setup.py).
 # Only needed for the optional archive job; the core monitor doesn't import it.
 google-auth-oauthlib>=1.2
