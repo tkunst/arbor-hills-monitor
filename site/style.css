@@ -446,3 +446,15 @@ details.data-quality-note summary { cursor: pointer; }
   .home .sec-mark { width: 40px; }
   .home .home-sec h2 { font-size: 1.25rem; }
 }
+
+/* Home: first-responder download call to action (top of the hub header) */
+.home .responder-cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .3rem 1rem; min-height: 52px; margin: -0.8rem 0 1.6rem; padding: .7rem 1rem; border: 2px solid #c0392b; border-radius: 8px; background: rgba(192, 57, 43, .09); color: var(--hub-ink); font-family: var(--hub-sans); text-decoration: none; box-shadow: 0 2px 0 rgba(0, 0, 0, .12); }
+.home .responder-cta:hover { background: rgba(192, 57, 43, .16); }
+.home .responder-cta:focus-visible { outline: 3px solid #c0392b; outline-offset: 2px; }
+.home .responder-cta .rc-lab { font-size: .82rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #a93226; }
+.home .responder-cta .rc-txt { font-size: 1.08rem; font-weight: 700; }
+@media (prefers-color-scheme: dark) {
+  .home .responder-cta { border-color: #e06b5b; background: rgba(224, 107, 91, .12); }
+  .home .responder-cta .rc-lab { color: #f0a094; }
+  .home .responder-cta:focus-visible { outline-color: #e06b5b; }
+}
