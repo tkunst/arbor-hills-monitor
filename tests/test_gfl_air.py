@@ -2448,3 +2448,38 @@ def test_anomaly_only_with_no_owner_address_is_not_sent_to_the_full_list(monkeyp
                         lambda c, since, limit=None: [r for r in new if r["OBJECTID"] > since])
     assert gw.run() == 0
     assert not [c for c in calls if "anomaly" in c[0].lower()]
+
+
+def test_grid_cells_have_width_and_content_for_gmail_ios():
+    """Gmail on iPhone ignores table-layout:fixed and collapsed EMPTY hour cells to zero
+    width, hiding the orange 'above' cell (Trisha 2026-12-19). Every cell carries a width,
+    an inline background and a &nbsp;."""
+    latest = _quiet()
+    latest["MS-3"] = _elev(3, "MS-3", 0.0, 45.0, BATCH_MS)
+    rows = gw._monitor_rows(latest, WT, SENT, registry=_registry())
+    _, _, html = _email([_opened("MS-3", "ch4", 45.0, BATCH_MS)], rows, latest)
+    assert re.search(r'<td bgcolor="#[0-9a-f]{6}" height="16"></td>', html) is None
+    above = re.findall(r'<td width="[\d.]+%" height="16" bgcolor="#d98a00" style="[^"]*'
+                       r'background-color:#d98a00;[^"]*">&nbsp;</td>', html)
+    assert len(above) == 1
+
+
+def test_data_quality_sentences_do_not_run_together():
+    latest = _quiet()
+    latest["MS-3"] = _elev(3, "MS-3", 0.0, 45.0, BATCH_MS)
+    rows = gw._monitor_rows(latest, WT, SENT, registry=_registry())
+    _, text, _ = _email([_opened("MS-3", "ch4", 45.0, BATCH_MS)], rows, latest)
+    assert not re.search(r"at the end\.[A-Z]", text)
+
+
+def test_h2s_under_7_ppb_never_shows_a_number_even_unlabelled():
+    """Trisha 2026-12-19: the email never shows an H2S number under 7 ppb; it says BDL."""
+    latest = _quiet()
+    latest["MS-2"] = _r(2, "MS-2", 3.1, 5.0, BATCH_MS, h2s_text="3.1", ch4_text="5")   # unlabelled sub-7
+    latest["MS-3"] = _elev(3, "MS-3", 0.0, 45.0, BATCH_MS)
+    rows = gw._monitor_rows(latest, WT, SENT, registry=_registry())
+    _, text, html = _email([_opened("MS-3", "ch4", 45.0, BATCH_MS)], rows, latest)
+    assert "Max: H2S below detection limit" in text
+    ms2 = [l for l in text.split("LATEST READING")[1].splitlines() if l.strip().startswith("MS-2:")][0]
+    assert "3.1" not in ms2 and "BDL" in ms2
+    assert "3.1" not in html.split("All perimeter monitors")[1].split("As of")[0]
