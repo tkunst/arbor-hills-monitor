@@ -48,6 +48,7 @@ REVIEW_FLAG_HEADERS = [
 KIND_WOI_TEMP = "woi_temp_above_ceiling"          # WOI table reading > ceiling
 KIND_MEASUREMENT_TEMP = "measurement_temp_above_ceiling"  # classifier reading re-tagged
 KIND_TEXT_TEMP = "text_temp_above_ceiling"        # free-text number the fallback skipped
+KIND_TEXT_TEMP_SUPPRESSED = "text_temp_fallback_suppressed"  # fallback would have fired; plan/procedure
 KIND_REJECTED_TABLE = "rejected_gas_table"
 KIND_UNREADABLE_PAGES = "unreadable_pages"
 TEMP_KINDS = (KIND_WOI_TEMP, KIND_MEASUREMENT_TEMP, KIND_TEXT_TEMP)
@@ -126,13 +127,18 @@ def implausible_text_temps(text: str, max_f: float) -> list[int]:
     return sorted(vals, reverse=True)
 
 
-def parsed_flags(parsed, cfg: dict) -> list[dict]:
+def parsed_flags(parsed, cfg: dict, title: Optional[str] = None) -> list[dict]:
     """Flags for a classified document (any document, WOI or not):
 
     * a classifier MEASURED temperature kdp_check re-tagged `basis="unknown"`
       for being above the ceiling (it stays in Measurements with its note);
     * when is_urgent had to fall back to free text (no structured temperature
       at all), each above-ceiling number that fallback skipped.
+    * when that free-text fallback found a number at/above the urgent
+      threshold but did NOT fire because the document is a plan/procedure or
+      says no measured exceedance is reported (email_alerts.freetext_fallback;
+      coder:freetext-urgent-guard). `title` is the document name, the same
+      one is_urgent() was given.
 
     Neither can fire an URGENT alert; these flags only make them visible.
     Pure."""
@@ -146,6 +152,13 @@ def parsed_flags(parsed, cfg: dict) -> list[dict]:
                             reading=str(m.get("as_of_date") or ""),
                             detail=f"classifier reading above the {max_f:g}F ceiling; "
                                    "kept with basis=unknown, not used for alerts"))
+    temp, suppressed = ea.freetext_fallback(parsed, cfg, title)
+    sev_fires = ((cfg.get("urgent") or {}).get("severity_is_urgent", True)
+                 and getattr(parsed, "severity", "") == "urgent")
+    if temp is not None and suppressed and not sev_fires:
+        out.append(flag(KIND_TEXT_TEMP_SUPPRESSED, value_f=temp,
+                        detail=f"{temp}F in the document text, not a measured reading; "
+                               f"no urgent alert because {suppressed} (review)"))
     if not any(m.get("metric") == "temperature" for m in ms):
         hay = "\n".join(str(getattr(parsed, k, "") or "")
                         for k in ("key_data_point", "summary", "full_text"))
@@ -221,26 +234,28 @@ def private_sheet_for_write(service) -> tuple[Optional[str], str]:
     return sheet_id, ""
 
 
-def collect(flags: list[dict], parsed=None, cfg: Optional[dict] = None) -> list[dict]:
+def collect(flags: list[dict], parsed=None, cfg: Optional[dict] = None,
+            title: Optional[str] = None) -> list[dict]:
     """`flags` plus parsed_flags(parsed, cfg); never raises (a failing scan of
     the parsed document is logged by class and the router's flags are kept)."""
     out = list(flags)
     if parsed is not None:
         try:
-            out += parsed_flags(parsed, cfg or {})
+            out += parsed_flags(parsed, cfg or {}, title)
         except Exception as pe:  # noqa: BLE001 — keep the router's flags regardless
             print(f"  review-flag scan of the parsed document skipped: {type(pe).__name__}")
     return out
 
 
 def log_for_document(service, flags: list[dict], metadata: dict, link: str,
-                     flagged_at: str, parsed=None, cfg: Optional[dict] = None) -> int:
+                     flagged_at: str, parsed=None, cfg: Optional[dict] = None,
+                     title: Optional[str] = None) -> int:
     """For the watcher/backfill per-document path: add parsed_flags(parsed,
     cfg) to `flags` and record() them on the private Sheet. Entirely
     best-effort: any failure (including computing the flags) is logged by
     exception class only (the Actions log is public) and never blocks the
     document. Returns the number written (0 on failure or no private Sheet)."""
-    flags = collect(flags, parsed, cfg)
+    flags = collect(flags, parsed, cfg, title)
     try:
         if not flags:
             return 0

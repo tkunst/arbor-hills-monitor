@@ -25,7 +25,7 @@ def _fresh_state():
 
 
 def test_urgent_success_appends_to_recap_only(monkeypatch):
-    monkeypatch.setattr(w.ea, "is_urgent", lambda parsed, cfg: True)
+    monkeypatch.setattr(w.ea, "is_urgent", lambda parsed, cfg, title=None: True)
     monkeypatch.setattr(w.ea, "send_urgent_alert", lambda parsed, d, link, cfg: True)
     writes = []
     monkeypatch.setattr(w.sw, "write_meta", lambda sheets, sheet_id, state: writes.append(dict(state)))
@@ -42,7 +42,7 @@ def test_urgent_success_appends_to_recap_only(monkeypatch):
 
 
 def test_routine_doc_appends_to_digest_only(monkeypatch):
-    monkeypatch.setattr(w.ea, "is_urgent", lambda parsed, cfg: False)
+    monkeypatch.setattr(w.ea, "is_urgent", lambda parsed, cfg, title=None: False)
     writes = []
     monkeypatch.setattr(w.sw, "write_meta", lambda sheets, sheet_id, state: writes.append(dict(state)))
 
@@ -57,7 +57,7 @@ def test_routine_doc_appends_to_digest_only(monkeypatch):
 def test_failed_urgent_send_queues_neither(monkeypatch):
     # Matches today's existing behavior: an urgent send that never went out
     # doesn't get queued to pending_digest either — nothing to recap.
-    monkeypatch.setattr(w.ea, "is_urgent", lambda parsed, cfg: True)
+    monkeypatch.setattr(w.ea, "is_urgent", lambda parsed, cfg, title=None: True)
 
     def _boom(parsed, d, link, cfg):
         raise RuntimeError("SMTP down")
@@ -78,7 +78,7 @@ def test_urgent_send_skipped_smtp_not_configured_queues_neither(monkeypatch):
     # unconfigured or has no recipients -- send_email() silently no-ops rather
     # than raising. That must NOT be recorded as "sent": nothing actually went
     # out, so there is nothing to recap, same as the exception path above.
-    monkeypatch.setattr(w.ea, "is_urgent", lambda parsed, cfg: True)
+    monkeypatch.setattr(w.ea, "is_urgent", lambda parsed, cfg, title=None: True)
     monkeypatch.setattr(w.ea, "send_urgent_alert", lambda parsed, d, link, cfg: False)
     writes = []
     monkeypatch.setattr(w.sw, "write_meta", lambda sheets, sheet_id, state: writes.append(dict(state)))
@@ -197,7 +197,7 @@ def test_write_meta_failure_after_successful_send_propagates_not_swallowed(monke
     # recap entry only ever having existed in memory. It must propagate to
     # the caller's outer per-doc try/except instead, same as the routine
     # branch's write_meta call already does today.
-    monkeypatch.setattr(w.ea, "is_urgent", lambda parsed, cfg: True)
+    monkeypatch.setattr(w.ea, "is_urgent", lambda parsed, cfg, title=None: True)
     monkeypatch.setattr(w.ea, "send_urgent_alert", lambda parsed, d, link, cfg: True)
 
     def _write_meta_boom(sheets, sheet_id, state):

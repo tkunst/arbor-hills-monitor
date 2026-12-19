@@ -104,3 +104,56 @@ every page is now searched for the gas-table header, large compilations (e.g.
 a Consent Judgment quarterly report) route too: their classifier temperature,
 oxygen, methane and CO readings are replaced by the table's (other classifier
 metrics are kept), so for them urgency is decided by the gas table alone.
+
+## Amendment (2026-12-19, coder:freetext-urgent-guard): no URGENT from a plan's numbers
+
+**Context.** On 11/30/2026 the monitor sent an [URGENT] email for "CM9 Folder:
+PLAN - Landfill Gas Treatment System Preventative Maintenance 2022 - Arbor
+Hills Landfill". Its severity was routine and it had no structured
+temperature, so `email_alerts._urgency_decision()` fell to the free-text
+fallback, and a 250°F alarm set-point in the plan crossed the 145°F
+threshold. The classifier had already typed it `procedural` and written "no
+specific measured exceedance is reported".
+
+**Decision.** The fallback (only reached with no structured temperature at
+all) no longer fires when `urgent.freetext_fallback_exclude` in `config.yml`
+matches, and ALL of these must hold, so the exclusion stays narrow: the
+document is a plan/procedure (`doc_type` `procedural`, or a title, the nSITE
+document name, matching plan / procedure / preventive maintenance /
+malfunction abatement / SSM / O&M); its key data point or summary says no
+measured exceedance is reported; its title names none of the reading-driven
+document kinds (HOV, higher operating value, corrective action, exceedance,
+monitoring or status report, wellhead, wellfield, temperature, WOI,
+remediation, fire, subsurface); and its key data point and summary name no
+temperature at or above the urgent threshold in any wording ("165°F",
+"165°", "165 degrees Fahrenheit"). So "no exceedance except AHW272R4 at
+160°F", a "Corrective Action Plan" or an HOV request still alert. A
+structured measured reading is never affected; an invalid pattern in the
+config disables the exclusion rather than raising. (The queue spec let any
+one of plan type, plan title or a no-exceedance phrase suppress on its own;
+review round 1 showed that suppresses real readings in corrective-action
+plans, HOV requests and monitoring reports, so all are required together.)
+The title is passed in as a new optional `title` argument to `is_urgent()` /
+`urgency_reason()` (the watcher, the urgent body and the hand-curated route
+pass the document name). One pure helper, `email_alerts.freetext_fallback()`,
+returns (temp, why-suppressed) and is read by both the urgency decision and
+the review flag, so they cannot disagree.
+
+**The signal is kept, privately.** A suppressed value becomes a
+`text_temp_fallback_suppressed` row on the private Parser Review Flags tab
+(it shows in the owner weekly email's review-flag section). The document
+itself goes to the Sunday digest at its recorded severity, as any non-urgent
+document does; it is not promoted to notable (the digest is a public-facing
+data-layer product, and the flag is an unverified number). It is not one of
+`review_flags.TEMP_KINDS`, so it sends no same-day owner email: that email's
+text is about values above the plausibility ceiling.
+
+**Residual risk (accepted).** A real wellhead reading that appears only in
+the full text (not the key data point or summary) of a document typed
+procedural or titled as a plan is now visible only in the review tab and the
+owner weekly. Hand-curated documents have no review-flag path (they never run
+through `doc_pipeline`); their fallback can only see the key data point.
+If the key data point or summary repeats the set-point itself (e.g. "alarm
+at 250°F"), the exclusion does not apply and the alert still fires
+(fail-safe; the 11/30 document's summary did not). Removing the config block
+restores the old always-fire behavior.
