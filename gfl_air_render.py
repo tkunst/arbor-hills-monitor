@@ -297,7 +297,9 @@ def _series(readings: list[dict], prefix: str) -> dict:
 
 
 # The email never shows an H2S number under the feed's implied 7 ppb detection limit, labelled
-# BDL or not; it says BDL instead (Trisha 2026-12-19).
+# BDL or not; it says BDL instead (Trisha 2026-12-19). Exception: the stuck-sensor notes keep
+# their numbers ("constant 0.0 ppb", "constant 3.0 or 3.1 ppb"), because the value is the evidence
+# that the sensor is stuck (Trisha 2026-12-19).
 H2S_DETECTION_FLOOR_PPB = 7.0
 
 
