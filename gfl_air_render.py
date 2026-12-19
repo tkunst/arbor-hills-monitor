@@ -609,7 +609,7 @@ def event_pairs(m: dict) -> list[tuple[str, str]]:
     if names:
         grid_gases = [g for g in gc.GASES if g in m["gases"] and any(p["gas"] == g for p in m["stuck"])]
         where = (f" (lilac in the {' and '.join(_GAS_LABEL[g] for g in grid_gases)} grid)" if grid_gases else "")
-        dq += f"Stuck sensor noted: {', '.join(names)}{where}; details in the note at the end."
+        dq += f"Stuck sensor noted: {', '.join(names)}{where}; details in the note at the end. "
     silent = silent_channels(m)
     for gas, sts in silent.items():
         dq += (f"{_GAS_LABEL[gas]} sensor silent: no {_GAS_LABEL[gas]} value from {_and(sts)} in any hour "
@@ -756,9 +756,16 @@ def _grid(m: dict, gas: str) -> tuple[str, int]:
         head += (f'<td colspan="{span}" style="font-family:{SANS};font-size:10px;line-height:14px;'
                  f'color:{MON_MUTED};padding:0 0 2px 0;">{e(lab)}</td>')
         i += span
+    # Each hour cell carries its own width, an inline background and a &nbsp;. Gmail on iPhone
+    # drops table-layout:fixed and gave EMPTY cells zero width: only the first cell under each
+    # time label showed, so the 4 AM orange cell vanished (Trisha 2026-12-19 screenshot).
+    pct = f"{88 / max(1, len(cols)):.2f}%"
     body = ""
     for st in m["stations"]:
-        cells = "".join(f'<td bgcolor="{_CELL_BG[grid_state(m, st, c, gas)]}" height="16"></td>' for c in cols)
+        cells = "".join(
+            f'<td width="{pct}" height="16" bgcolor="{bg}" style="width:{pct};height:16px;background-color:{bg};'
+            f'font-size:1px;line-height:1px;">&nbsp;</td>'
+            for bg in (_CELL_BG[grid_state(m, st, c, gas)] for c in cols))
         body += f'<tr><td style="font-family:{SANS};font-size:12px;color:{MON_FG};"><b>{e(st)}</b></td>{cells}</tr>'
     return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="2" border="0" '
             f'style="table-layout:fixed;"><tr>{head}</tr>{body}</table>'), k
