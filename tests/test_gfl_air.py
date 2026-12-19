@@ -2470,3 +2470,16 @@ def test_data_quality_sentences_do_not_run_together():
     rows = gw._monitor_rows(latest, WT, SENT, registry=_registry())
     _, text, _ = _email([_opened("MS-3", "ch4", 45.0, BATCH_MS)], rows, latest)
     assert not re.search(r"at the end\.[A-Z]", text)
+
+
+def test_h2s_under_7_ppb_never_shows_a_number_even_unlabelled():
+    """Trisha 2026-12-19: the email never shows an H2S number under 7 ppb; it says BDL."""
+    latest = _quiet()
+    latest["MS-2"] = _r(2, "MS-2", 3.1, 5.0, BATCH_MS, h2s_text="3.1", ch4_text="5")   # unlabelled sub-7
+    latest["MS-3"] = _elev(3, "MS-3", 0.0, 45.0, BATCH_MS)
+    rows = gw._monitor_rows(latest, WT, SENT, registry=_registry())
+    _, text, html = _email([_opened("MS-3", "ch4", 45.0, BATCH_MS)], rows, latest)
+    assert "Max: H2S below detection limit" in text
+    ms2 = [l for l in text.split("LATEST READING")[1].splitlines() if l.strip().startswith("MS-2:")][0]
+    assert "3.1" not in ms2 and "BDL" in ms2
+    assert "3.1" not in html.split("All perimeter monitors")[1].split("As of")[0]

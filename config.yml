@@ -1084,9 +1084,9 @@ gfl_air:
     - {station: MS-3, gas: h2s, start: "2025-07-15", end: "2025-10-17", note: "constant 5.4 ppb from July 15 to October 16, 2025"}
     - {station: MS-5, gas: h2s, start: "2025-05-28", end: "2026-09-16", note: "constant 0.0 ppb from May 28, 2025 to September 16, 2026"}
     - {station: MS-6, gas: h2s, start: "2025-05-28", end: "2026-09-29T11:00", note: "constant 3.0 to 3.2 ppb from May 28, 2025 to 10 a.m. September 29, 2026"}
-    # Ongoing (Trisha 2026-12-02): end far in the future until MS-5 reports a non-zero H2S again;
-    # then set end to that hour.
-    - {station: MS-5, gas: h2s, start: "2026-11-23T21:00", end: "9999-12-31", note: "constant 0.0 ppb since 9 p.m. November 23, 2026 while its methane varies (ongoing)"}
+    # Ended (Trisha 2026-12-19): MS-5 read 0.6 ppb at 9 p.m. Dec 3 and small values since, mostly
+    # in hours MS-3/MS-4 also detected H2S. It may read low (data note), but it is not stuck.
+    - {station: MS-5, gas: h2s, start: "2026-11-23T21:00", end: "2026-12-03T21:00", note: "constant 0.0 ppb from 9 p.m. November 23 to 8 p.m. December 3, 2026 while its methane varied"}
   # Anti-stampede: if one poll yields more new readings than this (e.g. the source
   # reinserts the whole table, bumping every OBJECTID), re-baseline instead of
   # blasting the case file (mirrors wds.max_new_wds_alerts_per_run /
