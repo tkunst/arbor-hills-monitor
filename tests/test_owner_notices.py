@@ -362,7 +362,7 @@ def test_watcher_records_failed_urgent_send(monkeypatch, send):
     import watcher as w
     from types import SimpleNamespace
     recorded = []
-    monkeypatch.setattr(w.ea, "is_urgent", lambda p, c: True)
+    monkeypatch.setattr(w.ea, "is_urgent", lambda p, c, title=None: True)
     monkeypatch.setattr(w.ea, "send_urgent_alert", send)
     monkeypatch.setattr(w.on, "record_send_failure",
                         lambda svc, what, outcome, meta, link, now: recorded.append((what, outcome)))

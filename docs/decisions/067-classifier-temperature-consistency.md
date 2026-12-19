@@ -104,3 +104,44 @@ every page is now searched for the gas-table header, large compilations (e.g.
 a Consent Judgment quarterly report) route too: their classifier temperature,
 oxygen, methane and CO readings are replaced by the table's (other classifier
 metrics are kept), so for them urgency is decided by the gas table alone.
+
+## Amendment (2026-12-19, coder:freetext-urgent-guard): no URGENT from a plan's numbers
+
+**Context.** On 11/30/2026 the monitor sent an [URGENT] email for "CM9 Folder:
+PLAN - Landfill Gas Treatment System Preventative Maintenance 2022 - Arbor
+Hills Landfill". Its severity was routine and it had no structured
+temperature, so `email_alerts._urgency_decision()` fell to the free-text
+fallback, and a 250°F alarm set-point in the plan crossed the 145°F
+threshold. The classifier had already typed it `procedural` and written "no
+specific measured exceedance is reported".
+
+**Decision.** The fallback (only reached with no structured temperature at
+all) no longer fires when `urgent.freetext_fallback_exclude` in `config.yml`
+matches: the document's `doc_type` (`procedural`), its title (the nSITE
+document name: plan, procedure, preventive maintenance, malfunction
+abatement, SSM, O&M), or a narrow "no measured exceedance/reading reported"
+phrase in its key data point or summary. No exclusion applies when the key
+data point or summary itself names a temperature at or above the urgent
+threshold, so "no exceedance except AHW272R4 at 160°F" and a corrective-action
+plan that reports a hot well still alert. A structured measured reading is
+never affected. The title is passed in as a new optional `title` argument to
+`is_urgent()` / `urgency_reason()` (the watcher, the urgent body and the
+hand-curated route pass the document name). One pure helper,
+`email_alerts.freetext_fallback()`, returns (temp, why-suppressed) and is read
+by both the urgency decision and the review flag, so they cannot disagree.
+
+**The signal is kept, privately.** A suppressed value becomes a
+`text_temp_fallback_suppressed` row on the private Parser Review Flags tab
+(it shows in the owner weekly email's review-flag section). The document
+itself goes to the Sunday digest at its recorded severity, as any non-urgent
+document does; it is not promoted to notable (the digest is a public-facing
+data-layer product, and the flag is an unverified number). It is not one of
+`review_flags.TEMP_KINDS`, so it sends no same-day owner email: that email's
+text is about values above the plausibility ceiling.
+
+**Residual risk (accepted).** A real wellhead reading that appears only in
+the full text (not the key data point or summary) of a document typed
+procedural or titled as a plan is now visible only in the review tab and the
+owner weekly. Hand-curated documents have no review-flag path (they never run
+through `doc_pipeline`); their fallback can only see the key data point.
+Removing the config block restores the old always-fire behavior.

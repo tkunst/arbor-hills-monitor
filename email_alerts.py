@@ -133,7 +133,59 @@ def _fmt_f(v: float) -> str:
     return f"{round(float(v), 1):g}°F"
 
 
-def _urgency_decision(parsed, cfg: dict) -> tuple[bool, list[str]]:
+def _fallback_exclusion(parsed, cfg: dict, title: Optional[str]) -> str:
+    """Why the free-text fallback must NOT fire for this document, or "" when
+    it may. Config: urgent.freetext_fallback_exclude (doc_types,
+    title_patterns, no_exceedance_patterns; patterns are case-insensitive
+    regexes). Missing config = never excluded (the old behavior, fail-safe).
+
+    An exclusion only applies when the document's key data point and summary
+    carry no temperature at/above the urgent threshold themselves, so a
+    "Corrective Action Plan" whose summary names a 165°F wellhead reading, or
+    "no exceedance except AHW272R4 at 160°F", still alerts. Pure."""
+    ex = (cfg.get("urgent") or {}).get("freetext_fallback_exclude") or {}
+    if not ex:
+        return ""
+    threshold = (cfg.get("urgent") or {}).get("measured_temp_urgent_f", 145)
+    max_f = int((cfg.get("temperature_thresholds") or {}).get("max_plausible_wellhead_f", 250))
+    prose = f"{getattr(parsed, 'key_data_point', '') or ''}\n{getattr(parsed, 'summary', '') or ''}"
+    own = _max_temperature_f(prose, max_f)
+    if own is not None and own >= threshold:
+        return ""
+    doc_type = getattr(parsed, "doc_type", "") or ""
+    if doc_type in (ex.get("doc_types") or []):
+        return f"the document is classified \"{doc_type}\""
+    for pat in ex.get("title_patterns") or []:
+        if title and re.search(pat, title, re.IGNORECASE):
+            return "the title marks it a plan or procedure"
+    for pat in ex.get("no_exceedance_patterns") or []:
+        if re.search(pat, prose, re.IGNORECASE):
+            return "its summary says no measured exceedance or reading is reported"
+    return ""
+
+
+def freetext_fallback(parsed, cfg: dict, title: Optional[str] = None) -> tuple[Optional[int], str]:
+    """The free-text fallback's result: (temp, suppressed_because).
+
+    temp is the highest plausible °F number in the text when the fallback
+    applies (no structured temperature at all) and it is at/above the urgent
+    threshold, else None. suppressed_because is "" when that temp fires an
+    URGENT alert, or why it doesn't (_fallback_exclusion). _urgency_decision
+    and review_flags.parsed_flags both read this one result, so the alert and
+    the review flag can never disagree (coder:freetext-urgent-guard). Pure."""
+    ms = getattr(parsed, "measurements", []) or []
+    if any(m.get("metric") == "temperature" for m in ms):
+        return None, ""
+    threshold = (cfg.get("urgent") or {}).get("measured_temp_urgent_f", 145)
+    hay = f"{parsed.key_data_point}\n{parsed.summary}\n{parsed.full_text}"
+    max_f = int((cfg.get("temperature_thresholds") or {}).get("max_plausible_wellhead_f", 250))
+    temp = _max_temperature_f(hay, max_f)
+    if temp is None or temp < threshold:
+        return None, ""
+    return temp, _fallback_exclusion(parsed, cfg, title)
+
+
+def _urgency_decision(parsed, cfg: dict, title: Optional[str] = None) -> tuple[bool, list[str]]:
     """THE urgency decision: (fires, reasons). is_urgent() returns the bool and
     urgency_reason() joins the reasons, so the two can never drift apart. Every
     branch that fires is listed (severity AND a measured reading, when both),
@@ -179,31 +231,32 @@ def _urgency_decision(parsed, cfg: dict) -> tuple[bool, list[str]]:
         return bool(reasons), reasons
 
     # Last resort, ONLY when the parser produced no structured temperature at
-    # all: scan free text. Less safe (can't tell measured from permitted).
-    hay = f"{parsed.key_data_point}\n{parsed.summary}\n{parsed.full_text}"
-    max_f = int((cfg.get("temperature_thresholds") or {}).get("max_plausible_wellhead_f", 250))
-    temp = _max_temperature_f(hay, max_f)
-    if temp is not None and temp >= threshold:
+    # all: scan free text. Less safe (can't tell measured from permitted), so
+    # a plan/procedure or "no measured exceedance" document never fires on it:
+    # review_flags logs it for review instead (coder:freetext-urgent-guard).
+    temp, suppressed = freetext_fallback(parsed, cfg, title)
+    if temp is not None and not suppressed:
         reasons.append(f"a {temp}°F temperature in the document text, at or above the "
                        f"{threshold}°F threshold (free-text fallback: no structured "
                        f"temperature was extracted, so this may not be a measured reading)")
     return bool(reasons), reasons
 
 
-def is_urgent(parsed, cfg: dict) -> bool:
+def is_urgent(parsed, cfg: dict, title: Optional[str] = None) -> bool:
     # The severity short-circuit is kept ahead of the shared decision so an
     # urgent-severity document fires without its measurements being read,
     # exactly as before (a malformed measurement can't turn it into a raise).
     urgent_cfg = cfg.get("urgent", {})
     if urgent_cfg.get("severity_is_urgent", True) and parsed.severity == "urgent":
         return True
-    return _urgency_decision(parsed, cfg)[0]
+    return _urgency_decision(parsed, cfg, title)[0]
 
 
-def urgency_reason(parsed, cfg: dict) -> str:
+def urgency_reason(parsed, cfg: dict, title: Optional[str] = None) -> str:
     """Why is_urgent() fires, in one line ("" when it doesn't). Presentation
-    only: it never changes whether an alert fires."""
-    return "; and ".join(_urgency_decision(parsed, cfg)[1])
+    only: it never changes whether an alert fires. Pass the same `title` as
+    to is_urgent() (the document name), so the two agree."""
+    return "; and ".join(_urgency_decision(parsed, cfg, title)[1])
 
 
 _ISO_DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}$")
@@ -352,7 +405,8 @@ def format_urgent_body(parsed, metadata: dict, link: str, cfg: dict | None = Non
     ceiling (context only). `cfg` None = built-in defaults, no HOV roster."""
     cfg = cfg or {}
     try:
-        reason = urgency_reason(parsed, cfg) or "(no urgency trigger matched)"
+        reason = (urgency_reason(parsed, cfg, (metadata or {}).get("document_name"))
+                  or "(no urgency trigger matched)")
     except Exception as e:  # noqa: BLE001 — the reason must never cost the alert
         print(f"[email_alerts] urgency reason unavailable: {type(e).__name__}")
         reason = "(reason unavailable)"
@@ -918,7 +972,7 @@ def route_hand_curated_urgent_or_digest(
     state.setdefault("pending_digest", [])
     state.setdefault("pending_urgent_recap", [])
 
-    if not is_urgent(parsed, cfg):
+    if not is_urgent(parsed, cfg, document_name):
         state["pending_digest"].append(record)
         return False
 

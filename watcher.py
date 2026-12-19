@@ -168,7 +168,7 @@ def _route_urgent_or_digest(parsed, d: dict, link: str, cfg: dict, state: dict,
     try/except (transient -> retried next run, same as any other _meta write
     failure), not get swallowed here and mislabeled as "ALERT FAILED to
     send" when the email actually went out."""
-    if ea.is_urgent(parsed, cfg):
+    if ea.is_urgent(parsed, cfg, d.get("document_name")):
         sent_at = _now()
         try:
             sent = ea.send_urgent_alert(parsed, d, link, cfg)

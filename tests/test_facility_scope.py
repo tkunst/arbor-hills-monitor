@@ -158,7 +158,7 @@ def _wire(monkeypatch, mod, severity):
                         or rec.setdefault("registry_kwargs", []).append(k.get("registry")))
     if mod is w:
         monkeypatch.setattr(w, "_today", lambda: __import__("datetime").date(2026, 10, 7))
-        monkeypatch.setattr(w.ea, "is_urgent", lambda parsed, cfg: parsed.severity == "urgent")
+        monkeypatch.setattr(w.ea, "is_urgent", lambda parsed, cfg, title=None: parsed.severity == "urgent")
         monkeypatch.setattr(w.ea, "send_urgent_alert",
                             lambda parsed, d, link, cfg: rec["urgent"].append(d["doc_id"]) or True)
     return rec, state
