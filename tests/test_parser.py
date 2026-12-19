@@ -843,3 +843,19 @@ def test_ocr_decision_keeps_before_stats_when_fail_open_ocr_fails(mixed_pdf, mon
     monkeypatch.setattr(p, "ocr_in_place", boom)
     applied, stats = p._ocr_decision(mixed_pdf)
     assert applied is False and stats.image_only_pages == frozenset({1})
+
+
+def test_document_date_mienviro_submission_stamp_beats_comment_line_date():
+    # MiEnviro Portal cover form (Drive 1KTBgM6gJ5woIcTCIXCIGRggYRUC3cGZV): the
+    # comment line names an earlier request's date; the signature stamp is the
+    # submission's own date (filed 12/16/2026). Was read as 2026-08-21.
+    page = (
+        "Air Enforcement Schedule of\nCompliance Response\n"
+        "Comment\nUpdate to August 21, 2026 Extension Request\n"
+        "     12 /16/2026 2:46:03 PM          Page 1 of 2\n"
+        "Digitally signed by: \nMiEnviro Portal\n"
+        "Date: 2026.12.16 14:46:03 -05:00\nReason: Submission Data\n"
+    )
+    from datetime import date
+    assert p.extract_document_date_from_text([page], today=date(2026, 12, 19)) == (
+        "2026-12-16", "date_label")

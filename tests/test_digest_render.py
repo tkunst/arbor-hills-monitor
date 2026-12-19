@@ -47,8 +47,16 @@ def test_count_line_matches_sections():
     items, recap = _week()
     assert dr.count_line(items, recap) == (
         "5 new documents · 1 urgent from the past two weeks · 1 correspondence · "
-        "2 deadlines and notices · 1 notable")
+        "2 deadlines and notices · 2 notable")   # Letter A (correspondence) counts too
     assert dr.count_line(items[1:2], None) == "1 new document · 1 deadlines and notices · 0 notable"
+
+
+def test_count_line_notable_counts_a_notable_procedural_row():
+    # 12/20/2026 digest: the only notable item was an EGLE letter listed under
+    # "Deadlines and notices", and the header said "0 notable" (Trisha 12/19).
+    items = [_it("Vent letter", doc_type="procedural", severity="notable"),
+             _it("Asbestos notice", doc_type="procedural")]
+    assert dr.count_line(items, []) == "2 new documents · 2 deadlines and notices · 1 notable"
 
 
 def test_no_risk_codes_in_either_part():
