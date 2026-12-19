@@ -186,3 +186,24 @@ def test_hand_curated_route_passes_the_title(monkeypatch):
         key_data_point="k", link="https://x", cfg=CFG, state=state, sent_at="t")
     assert seen == ["Operations and Maintenance Plan"]
     assert len(state["pending_digest"]) == 1
+
+
+def test_non_string_pattern_never_costs_an_alert():
+    bad = {"urgent": {**CFG["urgent"], "freetext_fallback_exclude": {
+        **CFG["urgent"]["freetext_fallback_exclude"], "never_exclude_title_patterns": [None, 5]}},
+        "temperature_thresholds": CFG["temperature_thresholds"]}
+    assert ea.is_urgent(_plan(), bad, PLAN_TITLE) is True
+
+
+def test_more_hot_value_wordings_block_exclusion():
+    for w in ["165 ºF", "165℉", "165-F"]:
+        p = _doc(doc_type="procedural", kdp=f"No measured exceedance is reported; AHW-1 {w}.",
+                 full_text="AHW-1 165 F")
+        assert ea.is_urgent(p, CFG, "Operations Plan") is True, w
+
+
+def test_suppressed_flag_kept_when_severity_does_not_fire():
+    cfg = {**CFG, "urgent": {**CFG["urgent"], "severity_is_urgent": False}}
+    p = _plan()
+    p.severity = "urgent"
+    assert [f["kind"] for f in rf.parsed_flags(p, cfg, PLAN_TITLE)] == ["text_temp_fallback_suppressed"]

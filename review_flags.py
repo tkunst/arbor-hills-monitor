@@ -153,7 +153,9 @@ def parsed_flags(parsed, cfg: dict, title: Optional[str] = None) -> list[dict]:
                             detail=f"classifier reading above the {max_f:g}F ceiling; "
                                    "kept with basis=unknown, not used for alerts"))
     temp, suppressed = ea.freetext_fallback(parsed, cfg, title)
-    if temp is not None and suppressed and getattr(parsed, "severity", "") != "urgent":
+    sev_fires = ((cfg.get("urgent") or {}).get("severity_is_urgent", True)
+                 and getattr(parsed, "severity", "") == "urgent")
+    if temp is not None and suppressed and not sev_fires:
         out.append(flag(KIND_TEXT_TEMP_SUPPRESSED, value_f=temp,
                         detail=f"{temp}F in the document text, not a measured reading; "
                                f"no urgent alert because {suppressed} (review)"))

@@ -137,7 +137,7 @@ def _fmt_f(v: float) -> str:
 # "165°", "165 degrees", "165 degrees Fahrenheit". Used only to decide that a
 # document's OWN key data point / summary names a hot value (which blocks
 # every exclusion below), so it is deliberately looser than _TEMP_RE.
-_PROSE_TEMP_RE = re.compile(r"(?<![\d.,])(\d{3})(?:\.\d+)?\s*(?:°|deg(?:rees)?\b|f\b|fahrenheit\b)",
+_PROSE_TEMP_RE = re.compile(r"(?<![\d.,])(\d{3})(?:\.\d+)?\s*-?\s*(?:[°º℉]|deg(?:rees)?\b|f\b|fahrenheit\b)",
                             re.IGNORECASE)
 
 
@@ -151,7 +151,7 @@ def _any_match(patterns, text: str) -> Optional[bool]:
     never cost an alert)."""
     try:
         return any(re.search(p, text, re.IGNORECASE) for p in (patterns or []))
-    except re.error:
+    except (re.error, TypeError):
         print("[email_alerts] urgent.freetext_fallback_exclude has an invalid regex; "
               "no exclusion applied")
         return None
