@@ -395,6 +395,13 @@ _LABEL_RE = re.compile(r"^[ \t]*(DATE|Sent)\s*:\s*(.+)$", re.IGNORECASE | re.MUL
 # Only used on an already-labeled value (see above) -- a bare slash-date is
 # never trusted unlabeled.
 _SLASH_DATE_RE = re.compile(r"\b(\d{1,2})/(\d{1,2})/(\d{2,4})\b")
+# A labeled year-first dotted date, "Date: 2026.12.16 14:46:03 -05:00": the
+# digital-signature stamp on a MiEnviro Portal submission's cover form. Without
+# it the label was skipped and a date in the submission's comment line ("Update
+# to August 21, 2026 Extension Request") was read as the document's own date
+# (Drive 1KTBgM6gJ5woIcTCIXCIGRggYRUC3cGZV, filed 12/16/2026; Trisha 2026-12-19).
+# Only used on an already-labeled value, like the slash form.
+_DOTTED_ISO_RE = re.compile(r"\b(\d{4})\.(\d{1,2})\.(\d{1,2})\b")
 
 # Bounds the search to the top of each page. A letter/report's own dateline is
 # always near the top; this also keeps a huge OCR'd page cheap to scan.
@@ -433,6 +440,9 @@ def _label_value_to_iso(value: str) -> Optional[str]:
     sm = _SLASH_DATE_RE.search(value)
     if sm:
         return _slash_to_iso(sm)
+    om = _DOTTED_ISO_RE.search(value)
+    if om:
+        return _make_iso(int(om.group(1)), int(om.group(2)), int(om.group(3)))
     return None
 
 

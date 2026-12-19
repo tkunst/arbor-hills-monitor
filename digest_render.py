@@ -17,7 +17,10 @@ Rules this module holds (Arbor Hills Monitor design system, data layer):
     the period and links EGLE's notice, it never asks anyone to comment.
     They are not documents: the "N new documents" count leaves them out.
   * No risk codes (R1-R10): subscribers never see the risk register.
-  * The count line counts exactly what each section shows.
+  * The count line counts exactly what each section shows, except "N
+    notable": that counts every new document marked notable, wherever it is
+    listed (a notable EGLE letter sits under "Deadlines and notices", and the
+    12/20/2026 digest's header said "0 notable" above one; Trisha 2026-12-19).
   * Every filer- or model-written string is HTML-escaped, and only http(s)
     links become hrefs (titles and summaries are untrusted input, SEC-003).
   * The unsubscribe footer is NOT rendered here. The HTML carries
@@ -151,8 +154,10 @@ SECTION_NOTES = {"correspondence": "EGLE letter under a generic filing title"}
 def count_line(items: list[dict], urgent_recap: list[dict] | None, sep: str = " · ",
                comment_periods: list[dict] | None = None) -> str:
     """'17 new documents · 1 urgent from the past two weeks · ...', each number
-    matching the section it names. Urgent and correspondence appear only when
-    present; deadlines and notable always do."""
+    matching the section it names, except notable: the new documents marked
+    notable in ANY section (procedural and correspondence ones included), so
+    the header never says "0 notable" above a row tagged notable. Urgent and
+    correspondence appear only when present; deadlines and notable always do."""
     by_key = {k: len(its) for k, _label, its in sections(items, urgent_recap, comment_periods)}
     n = len(items)
     parts = [f"{n} new document{'' if n == 1 else 's'}"]
@@ -161,7 +166,8 @@ def count_line(items: list[dict], urgent_recap: list[dict] | None, sep: str = " 
     if by_key.get("correspondence"):
         parts.append(f"{by_key['correspondence']} correspondence")
     parts.append(f"{by_key.get('deadlines', 0)} deadlines and notices")
-    parts.append(f"{by_key.get('notable', 0)} notable")
+    n_notable = sum(1 for it in items if getattr(it["parsed"], "severity", "") == "notable")
+    parts.append(f"{n_notable} notable")
     return sep.join(parts)
 
 
