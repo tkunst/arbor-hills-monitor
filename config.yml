@@ -2536,16 +2536,18 @@ urgent:
   measured_temp_watch_f: 131
   # The free-text fallback (no structured temperature extracted, so the
   # highest 50-250°F number in the text decides) must NOT fire an URGENT alert
-  # for a plan / procedure, or for a document whose key data point or summary
-  # says no measured exceedance is reported: their numbers are operating
-  # ranges and alarm set-points, not readings (the 11/30/2026 [URGENT] on a
-  # gas-treatment preventative maintenance PLAN, from a 250°F alarm value).
-  # Instead the number goes to the private Parser Review Flags tab
-  # (text_temp_fallback_suppressed). Never applies when the key data point or
-  # summary itself names a temperature at/above measured_temp_urgent_f, and
-  # never touches a structured measured reading. Case-insensitive regexes.
-  # Remove this block to restore the old always-fire fallback.
-  # (coder:freetext-urgent-guard, ADR 067 amendment 2026-12-19)
+  # for a plan / procedure that says no measured exceedance is reported: its
+  # numbers are operating ranges and alarm set-points, not readings (the
+  # 11/30/2026 [URGENT] on a gas-treatment preventative maintenance PLAN, from
+  # a 250°F alarm value). ALL must hold (email_alerts._fallback_exclusion):
+  # doc_type in doc_types OR title matches title_patterns; key data point or
+  # summary matches no_exceedance_patterns; title matches none of
+  # never_exclude_title_patterns; and the key data point / summary name no
+  # temperature at/above measured_temp_urgent_f. A structured measured reading
+  # is never affected. A suppressed value goes to the private Parser Review
+  # Flags tab (text_temp_fallback_suppressed). Case-insensitive regexes; an
+  # invalid one disables the exclusion. Remove this block to restore the old
+  # always-fire fallback. (coder:freetext-urgent-guard, ADR 067 amendment 2026-12-19)
   freetext_fallback_exclude:
     doc_types: [procedural]
     title_patterns:
@@ -2558,8 +2560,22 @@ urgent:
       - '\bO\s*&\s*M\b'
       - '\boperations?\s+and\s+maintenance\b'
     no_exceedance_patterns:
-      - '\bno\s+(?:specific\s+)?(?:measured\s+)?(?:exceedances?|readings?|measurements?)\s+(?:is\s+|are\s+|was\s+|were\s+)?(?:reported|recorded|documented|identified)\b'
+      - '\bno\s+(?:specific\s+)?measured\s+exceedances?\s+(?:is\s+|are\s+|was\s+|were\s+)?reported\b'
       - '\brather\s+than\s+report(?:ing)?\s+(?:any\s+)?(?:specific\s+)?measured\b'
+    never_exclude_title_patterns:
+      - '\bHOV\b'
+      - '\bhigher\s+operating\s+values?\b'
+      - '\bcorrective\s+action\b'
+      - '\bexceed'
+      - '\bmonitoring\s+report\b'
+      - '\bstatus\s+report\b'
+      - '\bwellhead\b'
+      - '\bwell\s*field\b'
+      - '\btemperature\b'
+      - '\bWOI\b'
+      - '\bremedia'
+      - '\bfire\b'
+      - '\bsubsurface\b'
 
 # Temperature reference thresholds (deg F), for downstream trend/tier logic.
 temperature_thresholds:

@@ -58,20 +58,66 @@ def test_the_1130_plan_is_flagged_for_review_instead():
     assert [(f["kind"], f["value_f"]) for f in flags] == [("text_temp_fallback_suppressed", 250)]
     assert "not a measured reading" in flags[0]["detail"]
     assert "procedural" in flags[0]["detail"]
+    assert "no measured exceedance" in flags[0]["detail"]
 
 
-def test_each_exclusion_works_on_its_own():
+NO_EXC = "No measured exceedance is reported."
+
+
+def test_exclusion_needs_plan_and_no_exceedance_together():
     text = "alarm at 250 F"
-    by_type = _doc(doc_type="procedural", full_text=text)
-    by_title = _doc(full_text=text)
-    by_kdp = _doc(kdp="No measured exceedances were reported.", full_text=text)
-    assert ea.is_urgent(by_type, CFG) is False
-    assert ea.is_urgent(by_title, CFG, "Malfunction Abatement Plan 2024") is False
-    assert ea.is_urgent(by_title, CFG, "SSM Procedure") is False
-    assert ea.is_urgent(by_kdp, CFG) is False
-    # ... and each one still fires without its exclusion
-    assert ea.is_urgent(by_title, CFG, "Quarterly report") is True
-    assert ea.is_urgent(by_title, CFG) is True
+    # a plan/procedure (by type or by title) that says no measured exceedance
+    assert ea.is_urgent(_doc(doc_type="procedural", kdp=NO_EXC, full_text=text), CFG) is False
+    assert ea.is_urgent(_doc(kdp=NO_EXC, full_text=text), CFG,
+                        "Malfunction Abatement Plan 2024") is False
+    assert ea.is_urgent(_doc(kdp=NO_EXC, full_text=text), CFG, "SSM Procedure") is False
+    # either half alone still fires
+    assert ea.is_urgent(_doc(doc_type="procedural", full_text=text), CFG) is True
+    assert ea.is_urgent(_doc(full_text=text), CFG, "SSM Procedure") is True
+    assert ea.is_urgent(_doc(kdp=NO_EXC, full_text=text), CFG, "Quarterly report") is True
+    assert ea.is_urgent(_doc(kdp=NO_EXC, full_text=text), CFG) is True
+
+
+def test_reading_driven_titles_are_never_excluded():
+    # Review round 1: Plan-titled / procedural documents that exist BECAUSE of
+    # hot wells must keep alerting on a text reading.
+    p = _doc(doc_type="procedural", kdp=NO_EXC, full_text="AHW272R4 165 F")
+    for title in ["Corrective Action Plan - NSPS 131F exceedance", "HOV Plan rev. Feb 2025",
+                  "Request for Higher Operating Value", "Wellhead Monitoring Report",
+                  "WOI Status Report Plan", "Subsurface Fire Response Plan"]:
+        assert ea.is_urgent(p, CFG, title) is True, title
+
+
+def test_procedural_hov_request_still_urgent():
+    p = _doc(doc_type="procedural", kdp="GFL requests higher operating value for 12 wells.",
+             full_text="AHW-1 165 F")
+    assert ea.is_urgent(p, CFG, "Request for Higher Operating Value") is True
+
+
+def test_hot_value_in_prose_blocks_exclusion_in_any_wording():
+    for kdp in ["No measured exceedance is reported; AHW-1 at 165 degrees Fahrenheit.",
+                "No measured exceedance is reported; AHW-1 at 165°.",
+                "No measured exceedance is reported; AHW-1 at 165 deg."]:
+        p = _doc(doc_type="procedural", kdp=kdp, full_text="AHW-1 165 F")
+        assert ea.is_urgent(p, CFG, "Operations Plan") is True, kdp
+
+
+def test_readings_recorded_phrase_does_not_exclude():
+    p = _doc(kdp="No readings were recorded at 3 inaccessible wells.", full_text="AHW-9 170 F")
+    assert ea.is_urgent(p, CFG, "Quarterly Wellhead Monitoring Report") is True
+
+
+def test_invalid_regex_never_costs_an_alert():
+    bad = {"urgent": {**CFG["urgent"], "freetext_fallback_exclude": {
+        **CFG["urgent"]["freetext_fallback_exclude"], "title_patterns": ["(unclosed"]}},
+        "temperature_thresholds": CFG["temperature_thresholds"]}
+    assert ea.is_urgent(_plan(), bad, PLAN_TITLE) is True
+
+
+def test_urgent_severity_doc_gets_no_suppressed_flag():
+    p = _plan()
+    p.severity = "urgent"
+    assert rf.parsed_flags(p, CFG, PLAN_TITLE) == []
 
 
 def test_real_free_text_reading_still_urgent():
@@ -130,11 +176,13 @@ def test_urgent_body_uses_the_document_name():
     assert "165°F temperature in the document text" in body
 
 
-def test_hand_curated_route_passes_the_title():
+def test_hand_curated_route_passes_the_title(monkeypatch):
+    seen = []
+    monkeypatch.setattr(ea, "is_urgent", lambda p, c, title=None: seen.append(title) or False)
     state = {}
-    sent = ea.route_hand_curated_urgent_or_digest(
+    ea.route_hand_curated_urgent_or_digest(
         document_name="Operations and Maintenance Plan", date_filed="2026-12-01",
         doc_type="evidence", severity="routine", risks=[],
-        key_data_point="Alarm set-point 250 F.", link="https://x", cfg=CFG, state=state,
-        sent_at="t")
-    assert sent is False and len(state["pending_digest"]) == 1
+        key_data_point="k", link="https://x", cfg=CFG, state=state, sent_at="t")
+    assert seen == ["Operations and Maintenance Plan"]
+    assert len(state["pending_digest"]) == 1

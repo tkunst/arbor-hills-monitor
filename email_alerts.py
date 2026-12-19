@@ -133,35 +133,68 @@ def _fmt_f(v: float) -> str:
     return f"{round(float(v), 1):g}°F"
 
 
+# A temperature named in prose in any common wording: "165°F", "165 F",
+# "165°", "165 degrees", "165 degrees Fahrenheit". Used only to decide that a
+# document's OWN key data point / summary names a hot value (which blocks
+# every exclusion below), so it is deliberately looser than _TEMP_RE.
+_PROSE_TEMP_RE = re.compile(r"(?<![\d.,])(\d{3})(?:\.\d+)?\s*(?:°|deg(?:rees)?\b|f\b|fahrenheit\b)",
+                            re.IGNORECASE)
+
+
+def _prose_names_hot_temp(prose: str, threshold: float, max_f: int) -> bool:
+    return any(threshold <= int(m.group(1)) <= max_f for m in _PROSE_TEMP_RE.finditer(prose))
+
+
+def _any_match(patterns, text: str) -> Optional[bool]:
+    """True/False for a case-insensitive regex match of any pattern; None when a
+    pattern is invalid (the caller then never excludes: a config typo must
+    never cost an alert)."""
+    try:
+        return any(re.search(p, text, re.IGNORECASE) for p in (patterns or []))
+    except re.error:
+        print("[email_alerts] urgent.freetext_fallback_exclude has an invalid regex; "
+              "no exclusion applied")
+        return None
+
+
 def _fallback_exclusion(parsed, cfg: dict, title: Optional[str]) -> str:
     """Why the free-text fallback must NOT fire for this document, or "" when
-    it may. Config: urgent.freetext_fallback_exclude (doc_types,
-    title_patterns, no_exceedance_patterns; patterns are case-insensitive
-    regexes). Missing config = never excluded (the old behavior, fail-safe).
+    it may. Config: urgent.freetext_fallback_exclude (case-insensitive
+    regexes). Missing config = never excluded (the old behavior).
 
-    An exclusion only applies when the document's key data point and summary
-    carry no temperature at/above the urgent threshold themselves, so a
-    "Corrective Action Plan" whose summary names a 165°F wellhead reading, or
-    "no exceedance except AHW272R4 at 160°F", still alerts. Pure."""
+    ALL of these must hold, so the exclusion is narrow (a missed real reading
+    is the worst failure this system has):
+      * the document is a plan/procedure: its doc_type is in `doc_types`, or
+        its title (the document name) matches `title_patterns`;
+      * its key data point or summary says no measured exceedance is reported
+        (`no_exceedance_patterns`);
+      * its title matches none of `never_exclude_title_patterns` (HOV,
+        corrective action, monitoring report, ...: documents that exist
+        because of readings);
+      * its key data point and summary name no temperature at/above the
+        urgent threshold themselves ("no exceedance except AHW272R4 at
+        160°F" still alerts).
+    Any invalid pattern = never excluded. Pure."""
     ex = (cfg.get("urgent") or {}).get("freetext_fallback_exclude") or {}
     if not ex:
         return ""
     threshold = (cfg.get("urgent") or {}).get("measured_temp_urgent_f", 145)
     max_f = int((cfg.get("temperature_thresholds") or {}).get("max_plausible_wellhead_f", 250))
     prose = f"{getattr(parsed, 'key_data_point', '') or ''}\n{getattr(parsed, 'summary', '') or ''}"
-    own = _max_temperature_f(prose, max_f)
-    if own is not None and own >= threshold:
+    if _prose_names_hot_temp(prose, threshold, max_f):
+        return ""
+    title = title or ""
+    never = _any_match(ex.get("never_exclude_title_patterns"), title)
+    if never is None or never:
         return ""
     doc_type = getattr(parsed, "doc_type", "") or ""
-    if doc_type in (ex.get("doc_types") or []):
-        return f"the document is classified \"{doc_type}\""
-    for pat in ex.get("title_patterns") or []:
-        if title and re.search(pat, title, re.IGNORECASE):
-            return "the title marks it a plan or procedure"
-    for pat in ex.get("no_exceedance_patterns") or []:
-        if re.search(pat, prose, re.IGNORECASE):
-            return "its summary says no measured exceedance or reading is reported"
-    return ""
+    by_type = doc_type in (ex.get("doc_types") or [])
+    by_title = _any_match(ex.get("title_patterns"), title)
+    no_exc = _any_match(ex.get("no_exceedance_patterns"), prose)
+    if by_title is None or no_exc is None or not (by_type or by_title) or not no_exc:
+        return ""
+    what = f"is classified \"{doc_type}\"" if by_type else "is titled as a plan or procedure"
+    return f"the document {what} and says no measured exceedance is reported"
 
 
 def freetext_fallback(parsed, cfg: dict, title: Optional[str] = None) -> tuple[Optional[int], str]:
