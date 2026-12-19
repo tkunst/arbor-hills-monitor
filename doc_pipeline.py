@@ -243,7 +243,7 @@ def process_one_doc(ctx: RunContext, state: dict, d: dict, job: Job, local: str,
         # Review Flags tab, after the document row and any alert. The owner-only
         # same-day email for an above-ceiling value (gated off by default) is
         # watcher-only: backfill re-reads history and never alerts on it.
-        flags = rf.collect(flags, parsed, ctx.cfg)
+        flags = rf.collect(flags, parsed, ctx.cfg, d.get("document_name"))
         rf.log_for_document(ctx.sheets, flags, d, link, ctx.now())
         if job.review_flag_alert:
             on.alert_review_flags(ctx.sheets, flags, d, link, ctx.cfg, ctx.now())

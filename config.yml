@@ -2534,6 +2534,32 @@ urgent:
   # Lower watch threshold: EPA gas-well operating limit. Tracked for trend
   # comparison and (future) a Watch tier; does not fire an urgent alert today.
   measured_temp_watch_f: 131
+  # The free-text fallback (no structured temperature extracted, so the
+  # highest 50-250°F number in the text decides) must NOT fire an URGENT alert
+  # for a plan / procedure, or for a document whose key data point or summary
+  # says no measured exceedance is reported: their numbers are operating
+  # ranges and alarm set-points, not readings (the 11/30/2026 [URGENT] on a
+  # gas-treatment preventative maintenance PLAN, from a 250°F alarm value).
+  # Instead the number goes to the private Parser Review Flags tab
+  # (text_temp_fallback_suppressed). Never applies when the key data point or
+  # summary itself names a temperature at/above measured_temp_urgent_f, and
+  # never touches a structured measured reading. Case-insensitive regexes.
+  # Remove this block to restore the old always-fire fallback.
+  # (coder:freetext-urgent-guard, ADR 067 amendment 2026-12-19)
+  freetext_fallback_exclude:
+    doc_types: [procedural]
+    title_patterns:
+      - '\bplans?\b'
+      - '\bprocedures?\b'
+      - '\bprevent(?:at)?ive\s+maintenance\b'
+      - '\bmalfunction\s+abatement\b'
+      - '\bSSM\b'
+      - '\bstartup,?\s+shutdown\b'
+      - '\bO\s*&\s*M\b'
+      - '\boperations?\s+and\s+maintenance\b'
+    no_exceedance_patterns:
+      - '\bno\s+(?:specific\s+)?(?:measured\s+)?(?:exceedances?|readings?|measurements?)\s+(?:is\s+|are\s+|was\s+|were\s+)?(?:reported|recorded|documented|identified)\b'
+      - '\brather\s+than\s+report(?:ing)?\s+(?:any\s+)?(?:specific\s+)?measured\b'
 
 # Temperature reference thresholds (deg F), for downstream trend/tier logic.
 temperature_thresholds:
