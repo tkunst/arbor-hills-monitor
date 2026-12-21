@@ -11,7 +11,7 @@ pydantic>=2.14.4
 
 # Google Drive + Sheets (service-account auth; no local mount)
 google-api-python-client>=2.203.0
-google-auth>=2.63.3
+google-auth>=2.63.5
 # OAuth-as-user flow for the durable PDF archive (archiver.py / oauth_setup.py).
 # Only needed for the optional archive job; the core monitor doesn't import it.
 google-auth-oauthlib>=1.2
