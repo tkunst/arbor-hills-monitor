@@ -2,7 +2,7 @@
 anthropic>=2.17.0          # Claude API (egle_doc_parser classification)
 PyMuPDF>=1.24            # fitz — PDF text-layer detection (needs_ocr vs has_text)
 ocrmypdf>=17.15.1           # adds a searchable text layer in place (--skip-text)
-PyYAML>=6.0.4              # config.yml
+PyYAML>=6.0.5              # config.yml
 # egle_doc_parser.py imports pydantic.BaseModel directly (structured LLM output).
 # Was previously only arriving transitively (via anthropic and ocrmypdf's own
 # deps); pinned explicitly now that this repo compiles a hashed lockfile, so a
@@ -11,10 +11,10 @@ pydantic>=2.14.4
 
 # Google Drive + Sheets (service-account auth; no local mount)
 google-api-python-client>=2.203.0
-google-auth>=2.63.5
+google-auth>=2.63.7
 # OAuth-as-user flow for the durable PDF archive (archiver.py / oauth_setup.py).
 # Only needed for the optional archive job; the core monitor doesn't import it.
-google-auth-oauthlib>=1.2
+google-auth-oauthlib>=1.6.0
 
 # requests is used by nsite_client (ported from the EGLE scraper)
 requests>=2.32
@@ -34,7 +34,7 @@ requests>=2.32
 # laughs: the bytes are an untrusted nSITE download, so a hostile document.xml
 # must be refused (raised → caught as a poison strike), never entity-expanded.
 defusedxml>=0.7          # XXE-safe drop-in for xml.etree in _docx_body_text
-extract-msg>=0.58.3       # .msg envelope + attachment extraction (GPL)
+extract-msg>=0.59.0       # .msg envelope + attachment extraction (GPL)
 xlrd>=2.0                # legacy .xls attachments (e.g. lab-report EDDs)
 openpyxl>=3.1             # .xlsx attachments, in case a future EDD is that format
 
